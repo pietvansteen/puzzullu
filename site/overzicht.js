@@ -32,6 +32,9 @@
 
   let D = null;          // data.json, prepared below
   const open = new Set(); // ids of opened pictures and versions, so a re-render keeps them open
+  // a link to one puzzle (/#<afbeelding id>, e.g. from the pop-up on the statistics): only that puzzle, opened,
+  // whatever the filters are, until "Toon alle puzzels"
+  let focus = decodeURIComponent(location.hash.slice(1));
 
   data()
     .then((d) => {
@@ -40,6 +43,7 @@
       bouwFilters();
       koppel();
       teken();
+      if (focus) lijst.scrollIntoView({ block: "start" });
     })
     .catch(() => {
       $("tiles").innerHTML = `<li class="empty">De gegevens konden niet worden geladen. Probeer het over een paar minuten opnieuw.</li>`;
@@ -131,6 +135,18 @@
       + (rest ? `<button type="button" class="chip meer" id="meer-makers">${st.alleMakers ? "Minder namen" : `Meer namen (${rest})`}</button>` : "");
   }
 
+  // leave the one-puzzle view: back to the list with the filters
+  document.addEventListener("click", (ev) => {
+    if (ev.target.id !== "focus-uit") return;
+    focus = "";
+    history.replaceState(null, "", location.pathname + location.search);
+    teken();
+  });
+  window.addEventListener("hashchange", () => {
+    focus = decodeURIComponent(location.hash.slice(1));
+    if (D) { teken(); if (focus) lijst.scrollIntoView({ block: "start" }); }
+  });
+
   function koppel() {
     document.querySelector(".filters").addEventListener("click", (ev) => {
       if (ev.target.id === "meer-makers") {
@@ -197,6 +213,8 @@
 
   function wijzig() {
     bewaar();
+    // searching or filtering leaves the one-puzzle view
+    if (focus) { focus = ""; history.replaceState(null, "", location.pathname + location.search); }
     teken();
   }
 
@@ -209,7 +227,24 @@
 
   // ---------------------------------------------------------------- render
 
+  function tekenFocus() {
+    const a = D.afbeeldingen.find((x) => x.id === focus);
+    if (!a) { focus = ""; return false; }
+    const per = new Map();
+    for (const e of a.exemplaren) per.set(e.stukjes, (per.get(e.stukjes) || []).concat({ e, logs: e.logs }));
+    const vs = [...per].sort((x, y) => (x[0] || 0) - (y[0] || 0));
+    open.add(a.id);
+    for (const [stukjes] of vs) open.add(`${a.id}|${stukjes}`);
+    $("count").textContent = "1 puzzel";
+    lijst.classList.toggle("met-rating", st.rating);
+    lijst.innerHTML = `<li class="focus-balk">Je ziet alleen <b>${esc(a.naam)}</b>. <button type="button" class="link-btn" id="focus-uit">Toon alle puzzels</button></li>`
+      + puzzel({ a, vs, n: vs.reduce((s, [, exs]) => s + exs.reduce((t, x) => t + x.logs.length, 0), 0) });
+    uitklapLabel();
+    return true;
+  }
+
   function teken() {
+    if (focus && tekenFocus()) return;
     const van = st.van > 0 ? TIJDEN[st.van] : null;
     const tot = TIJDEN[st.tot];
     $("tijd-out").textContent = tijdLabel(van, tot);

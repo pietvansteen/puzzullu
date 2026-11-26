@@ -193,7 +193,8 @@
     const e = vorige, p = $("g-voorspelling");
     const v = e && st.wie.length && window.PZR ? window.PZR.voorspel(PD, e.afbeelding, e.stukjes, st.wie) : null;
     p.hidden = false;
-    p.innerHTML = !st.wie.length ? '<span class="muted">Tik hierboven op wie hem gaat leggen, dan zie je hoe lang dat ongeveer duurt.</span>' : v ? `<span>🔮 ${st.wie.length === 1 ? esc(st.wie[0]) : "Jullie"} ${st.wie.length === 1 ? "doet" : "doen"} er ${window.PZR.voorspelTekst(v)} over.</span>`
+    p.innerHTML = !st.wie.length ? '<span class="muted">Tik hierboven op wie hem gaat leggen, dan zie je hoe lang dat ongeveer duurt.</span>' : v && v.geen ? `<span class="muted">🔮 ${window.PZR.voorspelUitleg(v, st.wie, e.stukjes)}</span>`
+      : v ? `<span>🔮 ${st.wie.length === 1 ? esc(st.wie[0]) : "Jullie"} ${st.wie.length === 1 ? "doet" : "doen"} er ${window.PZR.voorspelTekst(v)} over.</span>`
       + `<small class="muted">${window.PZR.voorspelUitleg(v, st.wie, e.stukjes)}</small>`
       : `<span class="muted">Nog geen tijden met ${st.wie.length} ${st.wie.length === 1 ? "persoon" : "mensen"} op ${e ? e.stukjes : ""} stukjes, dus geen voorspelling.</span>`;
   }

@@ -17,6 +17,8 @@
   // sort sizes: by piece count, the expert version right after the normal one
   const opMaat = (x, y) => x.stukjes - y.stukjes || x.expert - y.expert;
 
+  let huidig = null; // the last data made ready, for the puzzle pop-up
+
   // every log with its box (e), picture (a), piece count, size (maat), version, team and the pieces really laid
   // (minus known missing)
   function voorbereiden(d) {
@@ -30,7 +32,8 @@
     });
     const getimed = logs.filter((l) => l.sec != null && l.stukjes);
     const dozen = d.exemplaren.filter((e) => !e.weg);
-    return { ...d, afb, ex, logs, getimed, dozen };
+    huidig = { ...d, afb, ex, logs, getimed, dozen };
+    return huidig;
   }
 
   // a name that links to that person's page
@@ -85,13 +88,18 @@
   }
 
   // ---------------------------------------------------------------- prediction
-  // How long will these people take on this puzzle? From the times of exactly this team on this piece count,
-  // weighted towards their most recent ones (a Gaussian bell, VOORSPEL_DAGEN wide), corrected for difficulty:
-  // per rating, how much slower or faster puzzles of that rating are than average (from all logs). With fewer than
-  // 3 such times: all teams of the same size on this piece count, the makers' own teams counting 3 times as much
-  // ("voorzichtige schatting"). The range is 1.3 times the spread of those times (at least 10% either way), so about two out of three times land in it.
+  // How long will these people take on this puzzle? From the times of exactly this team on this size (piece count,
+  // expert apart), weighted towards their most recent ones (a Gaussian bell, VOORSPEL_DAGEN wide), corrected for
+  // difficulty in two ways: per rating (how much slower or faster puzzles of that rating are, from all logs), and per
+  // puzzle: how much slower or faster everyone was on this very puzzle than they usually are on this size, pulled
+  // towards 0 when there are few such times (PUZZEL_DEMPING). A team needs at least 3 times on this size; an expert
+  // puzzle without expert times uses the team's normal times plus how much longer expert puzzles take. The range is
+  // 1.4 times the spread (at least 8% either way), so about two out of three times land in it.
+  // Tested on all our earlier times (each time predicted from the ones before it): half within 9% of the prediction.
 
-  const VOORSPEL_DAGEN = 60; // tested on all our earlier times: half of them within 10% of the prediction
+  const VOORSPEL_DAGEN = 60;
+  const PUZZEL_DEMPING = 3;
+  const VOORSPEL_MIN = 3;
 
   function ratingFactoren(D) {
     if (D._rating) return D._rating;
@@ -117,35 +125,52 @@
   }
   const groep_ = (l) => Math.min(l.makers.length, 5);
 
-  // makers: sorted names; returns {sec, van, tot, n, voorzichtig} or null. An expert puzzle only looks at expert
-  // times; with none at all for this many people, at normal times of that piece count, made slower by how much
-  // slower expert puzzles are.
+  // per size: every team's usual (rating corrected) and every version's effect: {team: mean, versie: effect}
+  function puzzelEffecten(D, maat, r) {
+    D._effect = D._effect || new Map();
+    if (D._effect.has(maat)) return D._effect.get(maat);
+    const ls = D.getimed.filter((l) => l.maat === maat), per = new Map(), som = new Map();
+    for (const l of ls) per.set(l.team, (per.get(l.team) || []).concat(Math.log(l.sec) - r(l.a)));
+    const gem = new Map([...per].map(([t, xs]) => [t, xs.reduce((n, x) => n + x, 0) / xs.length]));
+    for (const l of ls) {
+      const x = som.get(l.versie) || { s: 0, n: 0 };
+      x.s += Math.log(l.sec) - r(l.a) - gem.get(l.team);
+      x.n += 1;
+      som.set(l.versie, x);
+    }
+    const uit = { effect: new Map([...som].map(([v, x]) => [v, x.s / (x.n + PUZZEL_DEMPING)])), aantal: new Map([...som].map(([v, x]) => [v, x.n])) };
+    D._effect.set(maat, uit);
+    return uit;
+  }
+
+  // makers: names; returns null (no piece count or nobody), {geen: true, n} (fewer than 3 times on this size), or
+  // {sec, van, tot, n, puzzelN, expert, geschat}
   function voorspel(D, afbeelding, stukjes, makers) {
     if (!stukjes || !makers.length) return null;
     const f = ratingFactoren(D), r = (a) => f.get((a && a.rating) || 0) || 0;
     const team = [...makers].sort((x, y) => x.localeCompare(y, "nl")).join("|");
     const expert = isExpert(D.afb[afbeelding], stukjes);
-    let metDatum = D.getimed.filter((l) => l.datum && l.stukjes === stukjes && l.expert === expert), plus = 0;
-    if (expert && !metDatum.some((l) => l.makers.length === makers.length)) {
-      metDatum = D.getimed.filter((l) => l.datum && l.stukjes === stukjes && !l.expert);
+    const vanTeam = (maat) => D.getimed.filter((l) => l.datum && l.maat === maat && l.team === team);
+    let maat = `${stukjes}${expert ? "e" : ""}`, ls = vanTeam(maat), plus = 0;
+    if (expert && ls.length < VOORSPEL_MIN && vanTeam(String(stukjes)).length >= VOORSPEL_MIN) {
+      maat = String(stukjes);
+      ls = vanTeam(maat);
       plus = f.expert;
     }
-    let ls = metDatum.filter((l) => l.makers.join("|") === team), voorzichtig = !!plus;
-    if (ls.length < 3) {
-      ls = metDatum.filter((l) => l.makers.length === makers.length);
-      voorzichtig = true;
-    }
-    if (!ls.length) return null;
+    if (ls.length < VOORSPEL_MIN) return { geen: true, n: ls.length, expert };
+    const { effect, aantal } = puzzelEffecten(D, maat, r);
+    const e = (l) => effect.get(l.versie) || 0;
     const nieuwst = Math.max(...ls.map((l) => dagNr(l.datum)));
-    const ws = ls.map((l) => Math.exp(-0.5 * ((nieuwst - dagNr(l.datum)) / VOORSPEL_DAGEN) ** 2)
-      * (voorzichtig && l.makers.some((m) => makers.includes(m)) ? 3 : 1));
-    const vs = ls.map((l) => Math.log(l.sec) - r(l.a));
+    const ws = ls.map((l) => Math.exp(-0.5 * ((nieuwst - dagNr(l.datum)) / VOORSPEL_DAGEN) ** 2));
+    const vs = ls.map((l) => Math.log(l.sec) - r(l.a) - e(l));
     const som = ws.reduce((n, w) => n + w, 0);
     const m = ws.reduce((n, w, i) => n + w * vs[i], 0) / som;
-    const sd = 1.3 * Math.max(0.08, Math.sqrt(ws.reduce((n, w, i) => n + w * (vs[i] - m) ** 2, 0) / som));
-    const doel = m + r(D.afb[afbeelding]) + plus;
+    const sd = 1.4 * Math.max(0.08, Math.sqrt(ws.reduce((n, w, i) => n + w * (vs[i] - m) ** 2, 0) / som));
+    const versie = `${afbeelding}|${stukjes}`;
+    const doel = m + r(D.afb[afbeelding]) + (plus ? plus : effect.get(versie) || 0);
     const rond = (x) => Math.round(x / 60) * 60;
-    return { sec: rond(Math.exp(doel)), van: rond(Math.exp(doel - sd)), tot: rond(Math.exp(doel + sd)), n: ls.length, voorzichtig, expert, geschat: !!plus };
+    return { sec: rond(Math.exp(doel)), van: rond(Math.exp(doel - sd)), tot: rond(Math.exp(doel + sd)), n: ls.length,
+      puzzelN: plus ? 0 : aantal.get(versie) || 0, expert, geschat: !!plus };
   }
 
   // "ongeveer 1:05 uur (tussen 0:58 en 1:12)", or "ongeveer 33 minuten (tussen 30 en 36)" under an hour
@@ -155,14 +180,17 @@
     return `ongeveer <b>${kort(v.sec)} ${uur ? "uur" : "minuten"}</b> <span class="muted">(tussen ${kort(v.van)} en ${kort(v.tot)})</span>`;
   }
 
-  // one line on how the prediction was made
+  // one line on how the prediction was made, or why there is none yet
   function voorspelUitleg(v, makers, stukjes) {
-    const wie = makers.length === 1 ? makers[0] : "deze groep";
-    if (v.geschat) return `Voorzichtige schatting: nog geen expert-tijden met ${makers.length === 1 ? "één persoon" : `${makers.length} mensen`}, dus gerekend met de gewone ${getal(stukjes)} stukjes, plus de extra tijd die een expertpuzzel kost.`;
-    stukjes = `${getal(stukjes)} stukjes${v.expert ? " (expert)" : ""}`;
-    return v.voorzichtig
-      ? `Voorzichtige schatting: ${esc(wie)} ${makers.length === 1 ? "heeft" : "heeft samen"} nog geen 3 tijden op ${stukjes}, dus gerekend met ${makers.length === 1 ? "alle solotijden" : `alle groepen van ${makers.length}`}${v.expert ? " op expertpuzzels" : ""} (eigen tijden tellen zwaarder).`
-      : `Gerekend met ${v.n} tijden van ${esc(wie)}${makers.length === 1 ? " solo" : ""} op ${stukjes} (de recente tellen het zwaarst) en de moeilijkheid van de puzzel.`;
+    const wie = makers.length === 1 ? esc(makers[0]) : "deze groep";
+    const maat = `${getal(stukjes)} stukjes${v.expert && !v.geschat ? " (expert)" : ""}`;
+    if (v.geen) {
+      const nog = VOORSPEL_MIN - v.n;
+      return `Nog geen voorspelling: ${wie} ${makers.length === 1 ? "heeft" : "heeft samen"} ${v.n ? `pas ${v.n} ${v.n === 1 ? "tijd" : "tijden"}` : "nog geen tijd"} op ${maat}. `
+        + `Leg nog ${nog} keer ${maat}${makers.length === 1 ? " solo" : " met precies deze mensen"}, dan komt er een voorspelling.`;
+    }
+    return `Gerekend met ${v.n} tijden van ${wie}${makers.length === 1 ? " solo" : ""} op ${maat} (de recente tellen het zwaarst)`
+      + (v.geschat ? ", plus de extra tijd die een expertpuzzel kost." : `, de moeilijkheid${v.puzzelN ? ` en ${v.puzzelN} eerdere ${v.puzzelN === 1 ? "tijd" : "tijden"} op deze puzzel` : " van de puzzel"}.`);
   }
 
   // ---------------------------------------------------------------- one puzzle in a pop-up
@@ -173,7 +201,20 @@
   const ICON_YOUTUBE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.7 19 12 19 12 19s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8ZM10 15V9l5.2 3Z"/></svg>';
   const youtube = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(u || "");
 
+  // a puzzle name that opens the pop-up; "stil": no dotted line, for small grey names in busy lists
+  const puzzelKnop = (l, stil) => (l && l.a && l.e
+    ? `<button type="button" class="puzzel-knop${stil ? " stil" : ""}" data-afb="${esc(l.e.afbeelding)}" data-log="${esc(l.id || "")}">${esc(naam(l.a))}</button>`
+    : esc(naam(l && l.a)));
+  // one listener for the whole page; inside a <summary> it does not open or close the list
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".puzzel-knop");
+    if (!b || !huidig) return;
+    ev.preventDefault();
+    puzzel(huidig, b.dataset.afb, b.dataset.log);
+  });
+
   function puzzel(D, afbId, logId) {
+    D = D || huidig;
     const a = D.afb[afbId];
     if (!a) return;
     let dlg = document.getElementById("puzzel-venster");
@@ -213,7 +254,8 @@
       + `<div class="pz-rechts">${a.rating ? `<span class="stars" aria-label="Moeilijkheid ${a.rating} van 5">${sterren(a.rating)}</span>` : ""}`
       + `<span class="n">${logs.length}x</span></div></div>`
       + `<ul class="ex">${versies}</ul>`
-      + (a.jvhUrl ? `<p><a href="${esc(a.jvhUrl)}" target="_blank" rel="noopener">Bekijk bij Jan van Haasteren ↗</a></p>` : "");
+      + `<p class="pv-links"><a href="/#${encodeURIComponent(afbId)}">Bekijk in het overzicht</a>`
+      + (a.jvhUrl ? `<a href="${esc(a.jvhUrl)}" target="_blank" rel="noopener">Bekijk bij Jan van Haasteren ↗</a>` : "") + "</p>";
     dlg.showModal();
     const nu = dlg.querySelector(".nu");
     if (nu) nu.scrollIntoView({ block: "nearest" });
@@ -281,10 +323,10 @@
       dag.classList.add("gekozen");
       const ls = perDag.get(dag.dataset.dag) || [];
       el.querySelector(".kal-detail").innerHTML = `<b>${DAG[new Date(`${dag.dataset.dag}T12:00:00`).getDay()]} ${datum(dag.dataset.dag)}</b>: `
-        + (ls.length ? ls.map((l) => `${esc(naam(l.a))} <span class="muted">(${l.stukjes || "?"}, ${esc(l.makers.join(", "))})</span>`).join(" · ") : "geen puzzel");
+        + (ls.length ? ls.map((l) => `${puzzelKnop(l)} <span class="muted">(${l.stukjes || "?"}, ${esc(l.makers.join(", "))})</span>`).join(" · ") : "geen puzzel");
     });
     teken();
   }
 
-  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel };
+  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel, puzzelKnop };
 })();

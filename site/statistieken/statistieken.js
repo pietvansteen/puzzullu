@@ -121,7 +121,7 @@
     for (const [, lijst] of groepeer(getimed, (l) => l.maat)) {
       if (lijst.length < 5) continue;
       const s = lijst.reduce((x, y) => (y.sec < x.sec ? y : x));
-      f.push(`De snelste ${window.PZR.maatNaam(s)} ooit: <b>${tijd(s.sec)}</b> door ${esc(wie(s.makers))}, met <i>${esc(naam(s.a))}</i>.`);
+      f.push(`De snelste ${window.PZR.maatNaam(s)} ooit: <b>${tijd(s.sec)}</b> door ${esc(wie(s.makers))}, met <i>${window.PZR.puzzelKnop(s)}</i>.`);
     }
     const langst = getimed.reduce((x, y) => (!x || y.sec > x.sec ? y : x), null);
     if (langst) f.push(`De langste puzzelsessie: <i>${esc(naam(langst.a))}</i> (${getal(langst.stukjes)}) door ${esc(wie(langst.makers))}, in <b>${tijd(langst.sec)}</b>.`);
@@ -254,7 +254,7 @@
       $("records").innerHTML = (alle ? maten : vaak).map((s) => `<div class="rec-blok"><h3>${getal(parseInt(s, 10))} stukjes${s.endsWith("e") ? ' <span class="expert-tag">expert</span>' : ""}</h3><ul class="rec-lijst">`
         + lijst.filter((r) => r.maat === s).map(({ groep, log: l }) => `<li><span class="rec-groep">${naamGroep[groep]}</span>`
           + `<span class="rec-tijd">${tijd(l.sec)}</span><span class="rec-wie">${window.PZR.mensen(l.makers)}`
-          + `<small class="muted">${esc(naam(l.a))}${l.datum ? ` · <span class="nw">sinds ${datum(l.datum)}</span>` : ""}</small></span></li>`).join("")
+          + `<small class="muted">${window.PZR.puzzelKnop(l, true)}${l.datum ? ` · <span class="nw">sinds ${datum(l.datum)}</span>` : ""}</small></span></li>`).join("")
         + "</ul></div>").join("")
         + (maten.length > vaak.length ? `<button type="button" class="link-btn" id="rec-meer">${alle ? "Minder tonen" : `Meer aantallen stukjes (${maten.length - vaak.length})`}</button>` : "");
     };
@@ -290,7 +290,7 @@
     const ls = D.logs.filter((l) => l.datum && l.a).sort((x, y) => y.datum.localeCompare(x.datum) || nr(y) - nr(x)).slice(0, LAATST);
     // the name opens the puzzle with all its times
     const rijen = ls.map((l) => [
-      `<button type="button" class="puzzel-knop" data-afb="${esc(l.e.afbeelding)}" data-log="${esc(l.id)}">${esc(naam(l.a))}</button>`
+      window.PZR.puzzelKnop(l)
         + `<small class="muted">${l.stukjes ? `${getal(l.stukjes)} stukjes${l.expert ? " expert" : ""}` : "onbekend aantal stukjes"}</small>`,
       window.PZR.mensen(l.makers), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)]);
     let alle = false;
@@ -300,10 +300,6 @@
       $("laatst-meer").textContent = alle ? "Minder tonen" : `Toon nog ${rijen.length - LAATST_KORT}`;
     };
     $("laatst-meer").addEventListener("click", () => { alle = !alle; teken(); });
-    $("laatst").addEventListener("click", (ev) => {
-      const b = ev.target.closest(".puzzel-knop");
-      if (b) window.PZR.puzzel(D, b.dataset.afb, b.dataset.log);
-    });
     teken();
   }
 
@@ -374,7 +370,7 @@
   function meest() {
     const versies = [...groepeer(D.logs.filter((l) => l.a), (l) => l.versie)].sort((x, y) => y[1].length - x[1].length).slice(0, 10);
     $("meest").innerHTML = versies.map(([, ls]) =>
-      `<li><span><b>${esc(naam(ls[0].a))}</b> <span class="muted">${getal(ls[0].stukjes)} stukjes</span></span><span class="num">${ls.length}×</span></li>`).join("");
+      `<li><span><b>${window.PZR.puzzelKnop(ls[0])}</b> <span class="muted">${getal(ls[0].stukjes)} stukjes</span></span><span class="num">${ls.length}×</span></li>`).join("");
     const gefilmd = D.logs.filter((l) => l.gefilmd || l.video);
     const met = gefilmd.filter((l) => l.video).length;
     $("videos").textContent = `${gefilmd.length} keer gefilmd: ${met} met een video op YouTube, ${gefilmd.length - met} wachten nog op een link.`;
@@ -538,7 +534,7 @@
           zin += ` De eerste keer ${tijd(eerst.sec)} (${esc(wie(eerst.makers))}), de laatste keer ${tijd(laatst.sec)} (${esc(wie(laatst.makers))}): `
             + (Math.abs(v) < 60 ? "ongeveer even snel." : `${woorden(v)} ${v > 0 ? "sneller" : "langzamer"}.`);
         }
-        return `<li><details><summary><b>${esc(naam(ls[0].a))}</b> <span class="muted">${getal(ls[0].stukjes)} stukjes · ${ls.length}× · snelste ${tijd(snel[0].sec)} (${esc(wie(snel[0].makers))})</span></summary>`
+        return `<li><details><summary><b>${window.PZR.puzzelKnop(ls[0])}</b> <span class="muted">${getal(ls[0].stukjes)} stukjes · ${ls.length}× · snelste ${tijd(snel[0].sec)} (${esc(wie(snel[0].makers))})</span></summary>`
           + `<ul class="duel">${snel.map((l) => `<li><span class="num">${tijd(l.sec)}</span><span>${esc(wie(l.makers))}</span><span class="muted num">${datum(l.datum)}</span></li>`).join("")}</ul>`
           + `<p class="muted klein">${zin}</p></details></li>`;
       }).join("");

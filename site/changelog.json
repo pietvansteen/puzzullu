@@ -2,7 +2,11 @@
  {"version": "2.1.0",
   "date": "2026-11-26",
   "changes": [
-  "Bij Laatst gemaakt op de statistieken kun je op de naam van een puzzel tikken. Je ziet dan alle tijden van die puzzel per aantal stukjes, wie hem legde en wanneer, net als in het overzicht. De keer waar je op tikte is gemarkeerd."
+  "Bij Laatst gemaakt op de statistieken kun je op de naam van een puzzel tikken. Je ziet dan alle tijden van die puzzel per aantal stukjes, wie hem legde en wanneer, net als in het overzicht. De keer waar je op tikte is gemarkeerd. Dat kan nu ook op de records-muur, bij Vaak en Meest gelegd, in de kalender, in het jaaroverzicht, bij je records en snelste tijden en in de badges.",
+  "In die pop-up staat Bekijk in het overzicht: dan zie je in het overzicht alleen die puzzel, met alles open. Die link kun je ook delen.",
+  "Op je eigen pagina tik je bij Puzzelpartners op het aantal, en dan zie je alle puzzels die jullie samen legden.",
+  "Nieuwe badge: Expert, voor verschillende expertpuzzels van 500 stukjes.",
+  "De voorspelling kijkt nu ook naar de puzzel zelf: was iedereen er sneller of langzamer op dan normaal, dan telt dat mee. Heb je nog geen 3 tijden op dat aantal stukjes, dan staat er hoeveel je er nog moet leggen in plaats van een gok."
  ]},
  {"version": "2.0.1",
   "date": "2026-11-18",

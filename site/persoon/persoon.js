@@ -25,7 +25,7 @@
       [Math.round(sec / 3600), "uur gepuzzeld"], [solo, "keer solo"], [dozen, dozen === 1 ? "doos in de kast" : "dozen in de kast"]]
       .map(([n, label]) => `<li class="tile"><b>${esc(getal(n))}</b><span>${esc(label)}</span></li>`).join("");
     const eerste = eigen.filter((l) => l.datum).sort((x, y) => x.datum.localeCompare(y.datum))[0];
-    $("sinds").innerHTML = eerste ? `Puzzelt mee sinds ${datum(eerste.datum)}, met <i>${esc(R.naam(eerste.a))}</i>.` : "";
+    $("sinds").innerHTML = eerste ? `Puzzelt mee sinds ${datum(eerste.datum)}, met <i>${R.puzzelKnop(eerste)}</i>.` : "";
   }
 
   function reeks(eigen) {
@@ -48,14 +48,14 @@
       ? `<p class="muted">${esc(wie)} houdt <b>${mijn.length}</b> van de ${alle.length} records op de <a href="/statistieken/#records">records-muur</a>.</p>`
         + `<ul class="rec-lijst">${mijn.map((r) => { const l = r.log; return `<li><span class="rec-groep">${esc(R.maatNaam(r))}<br>${naamGroep[r.groep]}</span>`
         + `<span class="rec-tijd">${tijd(l.sec)}</span><span class="rec-wie">${R.mensen(l.makers)}`
-        + `<small class="muted">${esc(R.naam(l.a))}${l.datum ? ` · <span class="nw">sinds ${datum(l.datum)}</span>` : ""}</small></span></li>`; }).join("")}</ul>`
+        + `<small class="muted">${R.puzzelKnop(l, true)}${l.datum ? ` · <span class="nw">sinds ${datum(l.datum)}</span>` : ""}</small></span></li>`; }).join("")}</ul>`
       : '<p class="muted">Nog geen record. Kijk op de <a href="/statistieken/#records">records-muur</a> welke tijden er te verbeteren zijn.</p>';
   }
 
   function snelst(eigen) {
     const maten = [...new Map(eigen.filter((l) => l.sec != null && l.stukjes).map((l) => [l.maat, l])).values()].sort(R.opMaat);
     const beste = (ls) => ls.reduce((x, y) => (!x || y.sec < x.sec ? y : x), null);
-    const cel = (l, metWie) => (l ? `${tijd(l.sec)}<small class="muted">${esc(R.naam(l.a))}${metWie ? ` · ${esc(l.makers.filter((m) => m !== wie).join(", "))}` : ""}</small>` : "–");
+    const cel = (l, metWie) => (l ? `${tijd(l.sec)}<small class="muted">${R.puzzelKnop(l, true)}${metWie ? ` · ${esc(l.makers.filter((m) => m !== wie).join(", "))}` : ""}</small>` : "–");
     $("p-snelst").innerHTML = maten.length ? `<thead><tr><th>Stukjes</th><th>Solo</th><th>Samen</th></tr></thead><tbody>`
       + maten.map((m) => {
         const ls = eigen.filter((l) => l.maat === m.maat && l.sec != null);
@@ -76,13 +76,40 @@
     let alle = false;
     const teken = () => {
       $("p-partners").innerHTML = rijen.length ? `<thead><tr><th>Met</th><th class="num">Samen</th><th class="num">Laatst</th></tr></thead><tbody>`
-        + (alle ? rijen : rijen.slice(0, PARTNERS)).map(([m, x]) => `<tr><td>${R.mens(m)}</td><td class="num">${x.n}×</td><td class="num">${x.laatst ? datum(x.laatst) : "–"}</td></tr>`).join("")
+        + (alle ? rijen : rijen.slice(0, PARTNERS)).map(([m, x]) => `<tr><td>${R.mens(m)}</td><td class="num"><button type="button" class="samen-knop" data-met="${esc(m)}" title="Bekijk wat jullie samen legden">${x.n}×</button></td><td class="num">${x.laatst ? datum(x.laatst) : "–"}</td></tr>`).join("")
         + "</tbody>" : '<tbody><tr><td class="muted">Altijd solo.</td></tr></tbody>';
       $("partners-meer").hidden = rijen.length <= PARTNERS;
       $("partners-meer").textContent = alle ? "Minder tonen" : `Toon alle ${rijen.length} partners`;
     };
     $("partners-meer").addEventListener("click", () => { alle = !alle; teken(); });
+    // tap the count: every puzzle done together, newest first
+    $("p-partners").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".samen-knop");
+      if (b) samen(eigen, b.dataset.met);
+    });
     teken();
+  }
+
+  function samen(eigen, met) {
+    let dlg = $("samen-venster");
+    if (!dlg) {
+      document.body.insertAdjacentHTML("beforeend", '<dialog class="feest puzzel-venster" id="samen-venster" aria-labelledby="sv-kop">'
+        + '<div id="sv-inhoud"></div><form method="dialog"><button class="knop">Sluiten</button></form></dialog>');
+      dlg = $("samen-venster");
+      dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+    }
+    const ls = eigen.filter((l) => l.makers.includes(met))
+      .sort((x, y) => (y.datum || "").localeCompare(x.datum || "") || y.id.localeCompare(x.id));
+    const getimed = ls.filter((l) => l.sec != null);
+    $("sv-inhoud").innerHTML = `<div class="pv-kop"><div class="pz-naam"><b id="sv-kop">${esc(wie)} & ${esc(met)}</b>`
+      + `<small>${ls.length} ${ls.length === 1 ? "puzzel" : "puzzels"} samen${getimed.length ? `, ${getal(Math.round(som(getimed.map((l) => l.sec)) / 3600))} uur` : ""}</small></div></div>`
+      + `<ul class="samen-lijst">${ls.map((l) => {
+        const anderen = l.makers.filter((m) => m !== wie && m !== met);
+        return `<li><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>`
+          + `<span class="wie">${R.puzzelKnop(l)}<small>${l.stukjes ? `${getal(l.stukjes)}${l.expert ? " expert" : ""}` : "?"} stukjes${anderen.length ? ` · met ${esc(anderen.join(", "))}` : " · met z'n tweeën"}</small></span>`
+          + `<span class="wanneer">${l.datum ? datum(l.datum) : "onbekend"}</span></li>`;
+      }).join("")}</ul>`;
+    dlg.showModal();
   }
 
   // ---------------------------------------------------------------- year overview
@@ -140,9 +167,9 @@
       $("j-feiten").innerHTML = [
         vorig ? feit("Tegen het jaar ervoor", `${ls.length >= vorig ? `${getal(ls.length - vorig)} meer` : `${getal(vorig - ls.length)} minder`} dan in ${jaar - 1} (${getal(vorig)})`) : "",
         top ? feit("Drukste maand", `${MAANDEN[maand]}, met ${top} ${top === 1 ? "puzzel" : "puzzels"}`) : "",
-        snel ? feit("Snelste puzzel", `<i>${esc(R.naam(snel.a))}</i>, ${getal(snel.stukjes)} stukjes in ${tijd(snel.sec)}${met(snel)} (${(snel.stukjes / (snel.sec / 60)).toFixed(1).replace(".", ",")} stukjes per minuut)`) : "",
+        snel ? feit("Snelste puzzel", `<i>${R.puzzelKnop(snel)}</i>, ${getal(snel.stukjes)} stukjes in ${tijd(snel.sec)}${met(snel)} (${(snel.stukjes / (snel.sec / 60)).toFixed(1).replace(".", ",")} stukjes per minuut)`) : "",
         partner ? feit("Favoriete puzzelpartner", `${R.mens(partner[0])}, ${partner[1]} ${partner[1] === 1 ? "puzzel" : "puzzels"} samen`) : "",
-        beter ? feit("Grootste verbetering", `<i>${esc(R.naam(beter.l.a))}</i> (${getal(beter.l.stukjes)})${met(beter.l)}: ${tijd(beter.l.sec)}, ${esc(verschil(beter.winst))} sneller dan de beste tijd ervoor (${tijd(beter.oud)})`) : "",
+        beter ? feit("Grootste verbetering", `<i>${R.puzzelKnop(beter.l)}</i> (${getal(beter.l.stukjes)})${met(beter.l)}: ${tijd(beter.l.sec)}, ${esc(verschil(beter.winst))} sneller dan de beste tijd ervoor (${tijd(beter.oud)})`) : "",
         dagreeks > 1 ? feit("Langste dagreeks", `${dagreeks} dagen op rij gepuzzeld`) : "",
         weekreeks ? feit("Langste weekreeks", `${weekreeks} ${weekreeks === 1 ? "week" : "weken"} op rij minstens ${getal(R.WEEK_STUKJES)} stukjes`) : "",
       ].join("");
@@ -201,7 +228,7 @@
     // the card: explanation, the thresholds, and when each rank was reached
     const kaart = (x) => {
       const { b, rang, waarde, behaald: logs } = x;
-      const wanneer = (l) => (l ? `${l.datum ? datum(l.datum) : "datum onbekend"} · ${esc(R.naam(l.a))}` : "nu");
+      const wanneer = (l) => (l ? `${l.datum ? datum(l.datum) : "datum onbekend"} · ${R.puzzelKnop(l, true)}` : "nu");
       const rijen = b.grenzen.map((g, i) => {
         const l = logs[i], gehaald = i < rang;
         const label = b.grenzen.length > 1 ? B.RANGEN[i] : B.rangNaam(b, 1);

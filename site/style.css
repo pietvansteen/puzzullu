@@ -692,6 +692,8 @@ a.mens:hover, a.mens:focus-visible { color: var(--accent); text-decoration: unde
 /* ---------- One puzzle in a pop-up (from Laatst gemaakt) ---------- */
 .puzzel-knop { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .puzzel-knop:hover, .puzzel-knop:focus-visible { color: var(--accent); }
+.puzzel-knop.stil { font-weight: inherit; text-decoration: none; }
+small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 .puzzel-venster { width: min(94vw, 640px); max-height: 88vh; padding: 18px 14px; }
 #pv-inhoud { display: grid; gap: 10px; margin-bottom: 14px; }
 #pv-inhoud p { margin: 4px 0 0; }
@@ -700,3 +702,13 @@ a.mens:hover, a.mens:focus-visible { color: var(--accent); text-decoration: unde
 .puzzel-venster .logs { padding-left: 12px; }
 .logs li.nu { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 8px; background: rgba(255, 200, 69, .12); }
 .puzzel-venster .wie a.mens { color: inherit; }
+.pv-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.focus-balk { list-style: none; padding: 10px 14px; border: 1px dashed var(--accent); border-radius: 12px; }
+.samen-knop { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.samen-knop:hover, .samen-knop:focus-visible { color: var(--accent); }
+.samen-lijst { list-style: none; margin: 0; padding: 0; display: grid; }
+.samen-lijst li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; padding: 7px 4px; border-top: 1px solid var(--line); font-size: .93rem; }
+.samen-lijst .t { font-weight: 700; font-variant-numeric: tabular-nums; }
+.samen-lijst .wie { min-width: 0; }
+.samen-lijst .wie small { display: block; color: var(--muted); font-size: .84rem; }
+.samen-lijst .wanneer { color: var(--muted); font-size: .86rem; }

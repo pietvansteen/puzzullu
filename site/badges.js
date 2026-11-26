@@ -193,6 +193,8 @@
       grenzen: [10, 50, 100, 200, 350], tekst: telwoord("plaat", "platen"), maak: verschillend((l) => l.e && l.e.afbeelding) },
     { id: "alleskunner", naam: "Alleskunner", glyph: "vierkantjes", uitleg: "Leg puzzels met zoveel mogelijk verschillende aantallen stukjes (500 expert telt als een eigen formaat).",
       grenzen: [3, 5, 8, 12, 18], tekst: telwoord("formaat", "formaten"), maak: verschillend((l) => (l.stukjes ? l.maat : null)) },
+    { id: "expert", naam: "Expert", glyph: "vergrootglas", uitleg: "Leg verschillende expertpuzzels van Jan van Haasteren: 500 stukjes, maar veel moeilijker. Er zijn er 8.",
+      grenzen: [1, 2, 4, 6, 8], tekst: telwoord("expertpuzzel", "expertpuzzels"), maak: verschillend((l) => (l.expert ? l.e.afbeelding : null)) },
     { id: "zwaar", naam: "Zware jongen", glyph: "halter", uitleg: "Leg de moeilijkste puzzels: die met 5 sterren.",
       grenzen: [1, 5, 15, 30, 60], tekst: telwoord("puzzel met 5 sterren", "puzzels met 5 sterren"), maak: telt((l) => l.a && l.a.rating === 5) },
     { id: "verzamelaar", naam: "Verzamelaar", glyph: "dozen", uitleg: "Heb zoveel mogelijk eigen dozen in de kast (dozen die weg zijn tellen niet).",
@@ -361,6 +363,7 @@
     confetti: '<path d="M-20,-18L-14,-12M8,-22L12,-16M18,-6L24,-8M-24,4L-18,6M-6,18L-2,24M14,14L20,20"/><circle class="v" cx="-4" cy="-10" r="3"/><circle class="v" cx="16" cy="4" r="3"/><circle class="v" cx="-14" cy="14" r="3"/><circle class="v" cx="4" cy="6" r="2.4"/><path class="v" d="M-2,-22L2,-26L4,-20Z"/>',
     bliksem: '<path class="v" d="M6,-26L-14,4H-1L-6,26L14,-6H1Z"/>',
     stukjeSter: `<path d="${stukjePad}" transform="translate(-3 4)"/><path class="v" transform="translate(-3 6)" d="${ster(9, 4)}"/>`,
+    vergrootglas: '<circle cx="-5" cy="-5" r="15"/><path d="M6,6L22,22"/><path d="M-12,-9A9,9 0 0 1 -6,-15"/>',
     roos: '<circle r="22"/><circle r="13"/><circle class="v" r="4.5"/>',
     // holidays
     kerstboom: '<path d="M0,-24L-12,-6H-6L-18,12H18L6,-6H12Z"/><path d="M0,12V22"/>',

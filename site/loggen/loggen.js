@@ -165,6 +165,10 @@
     const v = window.PZR.voorspel(PD, tijdDoos.afbeelding, tijdDoos.stukjes, wie);
     $("voorspelling").hidden = !v;
     if (!v) return;
+    if (v.geen) {
+      $("voorspelling").innerHTML = `<span class="muted">🔮 ${window.PZR.voorspelUitleg(v, wie, tijdDoos.stukjes)}</span>`;
+      return;
+    }
     laatsteVoorspelling = { ...v, doos: tijdDoos.id, team: [...wie].sort((x, y) => x.localeCompare(y, "nl")).join("|") };
     $("voorspelling").innerHTML = `<span>🔮 Voorspelling: ${window.PZR.voorspelTekst(v)}</span>`
       + `<small class="muted">${window.PZR.voorspelUitleg(v, wie, tijdDoos.stukjes)}</small>`;
