@@ -288,8 +288,10 @@
   function laatst() {
     const nr = (l) => Number(String(l.id).replace(/\D/g, "")) || 0;
     const ls = D.logs.filter((l) => l.datum && l.a).sort((x, y) => y.datum.localeCompare(x.datum) || nr(y) - nr(x)).slice(0, LAATST);
+    // the name opens the puzzle with all its times
     const rijen = ls.map((l) => [
-      `${esc(naam(l.a))}<small class="muted">${l.stukjes ? `${getal(l.stukjes)} stukjes` : "onbekend aantal stukjes"}</small>`,
+      `<button type="button" class="puzzel-knop" data-afb="${esc(l.e.afbeelding)}" data-log="${esc(l.id)}">${esc(naam(l.a))}</button>`
+        + `<small class="muted">${l.stukjes ? `${getal(l.stukjes)} stukjes${l.expert ? " expert" : ""}` : "onbekend aantal stukjes"}</small>`,
       window.PZR.mensen(l.makers), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)]);
     let alle = false;
     const teken = () => {
@@ -298,6 +300,10 @@
       $("laatst-meer").textContent = alle ? "Minder tonen" : `Toon nog ${rijen.length - LAATST_KORT}`;
     };
     $("laatst-meer").addEventListener("click", () => { alle = !alle; teken(); });
+    $("laatst").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".puzzel-knop");
+      if (b) window.PZR.puzzel(D, b.dataset.afb, b.dataset.log);
+    });
     teken();
   }
 

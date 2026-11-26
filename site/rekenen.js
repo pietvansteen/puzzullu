@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  const { esc, datum, getal } = window.PZ;
+  const { esc, datum, getal, tijd, sterren } = window.PZ;
   const MAAND = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
   const DAG = ["zo", "ma", "di", "wo", "do", "vr", "za"];
 
@@ -165,6 +165,60 @@
       : `Gerekend met ${v.n} tijden van ${esc(wie)}${makers.length === 1 ? " solo" : ""} op ${stukjes} (de recente tellen het zwaarst) en de moeilijkheid van de puzzel.`;
   }
 
+  // ---------------------------------------------------------------- one puzzle in a pop-up
+  // As on the overview: the picture, then per version (piece count, with its boxes) every time, fastest first.
+  // The version of the log you came from is open and that log is marked. Tap outside or "Sluiten" to close.
+
+  const ICON_CAMERA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>';
+  const ICON_YOUTUBE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.7 19 12 19 12 19s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8ZM10 15V9l5.2 3Z"/></svg>';
+  const youtube = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(u || "");
+
+  function puzzel(D, afbId, logId) {
+    const a = D.afb[afbId];
+    if (!a) return;
+    let dlg = document.getElementById("puzzel-venster");
+    if (!dlg) {
+      document.body.insertAdjacentHTML("beforeend", '<dialog class="feest puzzel-venster" id="puzzel-venster" aria-labelledby="pv-naam">'
+        + '<div id="pv-inhoud"></div><form method="dialog"><button class="knop">Sluiten</button></form></dialog>');
+      dlg = document.getElementById("puzzel-venster");
+      dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+    }
+    const exs = Object.values(D.ex).filter((e) => e.afbeelding === afbId);
+    const logs = D.logs.filter((l) => l.e && l.e.afbeelding === afbId);
+    const doos = (e) => `<span class="doos${e.weg ? " is-weg" : ""}">${e.eigenaren.length ? esc(e.eigenaren.join(" & ")) : "geen eigenaar"}`
+      + `${e.volgnummer > 1 ? `<sup>${e.volgnummer}</sup>` : ""}${e.missend == null ? ' <span class="min">(−?)</span>' : e.missend ? ` <span class="min">(−${e.missend})</span>` : ""}`
+      + `${e.weg ? ' <span class="weg">(weg)</span>' : ""}</span>`;
+    const rij = (l, meer) => {
+      const film = youtube(l.video) ? `<a class="film yt" href="${esc(l.video)}" target="_blank" rel="noopener" aria-label="Bekijk de video">${ICON_YOUTUBE}</a>`
+        : l.gefilmd || l.video ? `<span class="film cam" title="Gefilmd, video komt nog">${ICON_CAMERA}</span>` : '<span class="film"></span>';
+      const noot = [meer ? `doos van ${l.e.eigenaren.length ? esc(l.e.eigenaren.join(" & ")) : "niemand"}` : "",
+        l.missend == null ? "niet compleet" : l.missend ? `${l.missend} missend` : ""].filter(Boolean).join(" · ");
+      return `<li${l.id === logId ? ' class="nu" aria-current="true"' : ""}><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>`
+        + `<span class="wie">${mensen(l.makers)}${noot ? `<small>${noot}</small>` : ""}</span>`
+        + `<span class="wanneer">${l.datum ? datum(l.datum) : "onbekend"}</span>${film}</li>`;
+    };
+    const maten = [...new Set(exs.map((e) => e.stukjes))].sort((x, y) => (x || 0) - (y || 0));
+    const gekozen = (logs.find((l) => l.id === logId) || {}).stukjes;
+    const versies = maten.map((st) => {
+      const dozen = exs.filter((e) => e.stukjes === st && (!e.weg || logs.some((l) => l.exemplaar === e.id)));
+      const ls = logs.filter((l) => l.stukjes === st).sort((x, y) => (x.sec ?? Infinity) - (y.sec ?? Infinity));
+      const kop = `<b>${st || "?"}</b>${(a.expert || []).includes(st) ? ' <span class="expert-tag">expert</span>' : ""} `
+        + dozen.map(doos).join('<span class="sep"> · </span>') + (ls.length ? ` <span class="keer">(${ls.length}x)</span>` : "");
+      if (!ls.length) return dozen.length ? `<li class="ex-regel">${kop}</li>` : "";
+      return `<li><details${st === gekozen || maten.length === 1 ? " open" : ""}><summary>${kop}</summary>`
+        + `<ol class="logs">${ls.map((l) => rij(l, dozen.length > 1)).join("")}</ol></details></li>`;
+    }).join("");
+    document.getElementById("pv-inhoud").innerHTML = `<div class="pv-kop"><div class="pz-naam"><b id="pv-naam">${esc(naam(a))}</b>`
+      + `${a.nl && a.nl !== naam(a) ? `<small>${esc(a.nl)}</small>` : ""}</div>`
+      + `<div class="pz-rechts">${a.rating ? `<span class="stars" aria-label="Moeilijkheid ${a.rating} van 5">${sterren(a.rating)}</span>` : ""}`
+      + `<span class="n">${logs.length}x</span></div></div>`
+      + `<ul class="ex">${versies}</ul>`
+      + (a.jvhUrl ? `<p><a href="${esc(a.jvhUrl)}" target="_blank" rel="noopener">Bekijk bij Jan van Haasteren ↗</a></p>` : "");
+    dlg.showModal();
+    const nu = dlg.querySelector(".nu");
+    if (nu) nu.scrollIntoView({ block: "nearest" });
+  }
+
   // ---------------------------------------------------------------- calendar heatmap
   // One year: a row per month, a square per day (1-31); the more puzzles that day, the yellower.
   // Year chips on top (the last 4, older ones behind "Meer"); tapping a day shows its puzzles below.
@@ -232,5 +286,5 @@
     teken();
   }
 
-  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat };
+  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel };
 })();

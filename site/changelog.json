@@ -1,4 +1,9 @@
 [
+ {"version": "2.1.0",
+  "date": "2026-11-26",
+  "changes": [
+  "Bij Laatst gemaakt op de statistieken kun je op de naam van een puzzel tikken. Je ziet dan alle tijden van die puzzel per aantal stukjes, wie hem legde en wanneer, net als in het overzicht. De keer waar je op tikte is gemarkeerd."
+ ]},
  {"version": "2.0.1",
   "date": "2026-11-18",
   "changes": [
