@@ -198,11 +198,14 @@
     $("laatst-log").hidden = !e;
     if (!e) return;
     const a = D.afb[e.afbeelding];
-    const naam = `<b>${esc(a ? a.naam : e.afbeelding)}</b>`;
+    // the name opens the same pop-up as on the statistics (every time of this puzzle, this log marked)
+    PD = PD || window.PZR.voorbereiden(D);
+    const pl = PD.logs.find((x) => x.id === l.id);
+    const naam = pl ? `<b>${window.PZR.puzzelKnop(pl)}</b>` : `<b>${esc(a ? a.naam : e.afbeelding)}</b>`;
     // when it was entered (column ingevoerd_op; older logs don't have it)
     const [dag, uur] = (l.ingevoerd || "").split("T");
     $("laatst-log").innerHTML = `<span class="muted">Laatst gelogd:</span> `
-      + (a && a.jvhUrl ? `<a href="${esc(a.jvhUrl)}" target="_blank" rel="noopener" title="Bekijk bij Jan van Haasteren">${naam} ↗</a>` : naam)
+      + naam
       + ` <span class="muted">(${esc(doosNaam(e))})</span><br>`
       + [l.sec != null ? tijd(l.sec) : "zonder tijd", l.makers.join(", "), datum(l.datum)].filter(Boolean).map(esc).join(" · ")
       + (dag ? `<small class="muted">Ingevoerd op ${esc(datum(dag))}${uur ? ` om ${esc(uur)}` : ""}</small>` : "");

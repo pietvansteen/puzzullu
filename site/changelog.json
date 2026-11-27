@@ -1,4 +1,11 @@
 [
+ {"version": "2.1.1",
+  "date": "2026-11-27",
+  "changes": [
+  "Voorspelling: eerdere tijden op dezelfde puzzel met evenveel mensen tellen nu zwaarder dan tijden met een ander aantal mensen. De uitleg zegt nu ook hoe ze meetellen: hoeveel sneller of langzamer dan normaal het die keer ging, en met hoeveel mensen.",
+  "Loggen: tik bij Laatst gelogd op de naam van de puzzel voor al zijn tijden, net als op de statistieken (in plaats van de link naar Jan van Haasteren; die staat in de pop-up)."
+  ]
+ },
  {"version": "2.1.0",
   "date": "2026-11-26",
   "changes": [

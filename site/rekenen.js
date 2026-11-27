@@ -91,11 +91,11 @@
   // How long will these people take on this puzzle? From the times of exactly this team on this size (piece count,
   // expert apart), weighted towards their most recent ones (a Gaussian bell, VOORSPEL_DAGEN wide), corrected for
   // difficulty in two ways: per rating (how much slower or faster puzzles of that rating are, from all logs), and per
-  // puzzle: how much slower or faster everyone was on this very puzzle than they usually are on this size, pulled
-  // towards 0 when there are few such times (PUZZEL_DEMPING). A team needs at least 3 times on this size; an expert
+  // puzzle: how much slower or faster everyone was on this very puzzle than they usually are on this size (times with
+  // as many people count fully, other group sizes half), pulled towards 0 when there are few such times (PUZZEL_DEMPING). A team needs at least 3 times on this size; an expert
   // puzzle without expert times uses the team's normal times plus how much longer expert puzzles take. The range is
   // 1.4 times the spread (at least 8% either way), so about two out of three times land in it.
-  // Tested on all our earlier times (each time predicted from the ones before it): half within 9% of the prediction.
+  // Tested on all our earlier times (each time predicted from the ones before it): half within 10% of the prediction.
 
   const VOORSPEL_DAGEN = 60;
   const PUZZEL_DEMPING = 3;
@@ -125,26 +125,31 @@
   }
   const groep_ = (l) => Math.min(l.makers.length, 5);
 
-  // per size: every team's usual (rating corrected) and every version's effect: {team: mean, versie: effect}
-  function puzzelEffecten(D, maat, r) {
+  // per size and group: every version's effect, how much slower or faster than usual the teams were on it. Times
+  // with the same number of people count fully, other group sizes half (ANDERE_GROEP). {effect, zelf, ander}
+  const ANDERE_GROEP = 0.5;
+  function puzzelEffecten(D, maat, g, r) {
     D._effect = D._effect || new Map();
-    if (D._effect.has(maat)) return D._effect.get(maat);
+    const sleutel = `${maat}|${g}`;
+    if (D._effect.has(sleutel)) return D._effect.get(sleutel);
     const ls = D.getimed.filter((l) => l.maat === maat), per = new Map(), som = new Map();
     for (const l of ls) per.set(l.team, (per.get(l.team) || []).concat(Math.log(l.sec) - r(l.a)));
     const gem = new Map([...per].map(([t, xs]) => [t, xs.reduce((n, x) => n + x, 0) / xs.length]));
     for (const l of ls) {
-      const x = som.get(l.versie) || { s: 0, n: 0 };
-      x.s += Math.log(l.sec) - r(l.a) - gem.get(l.team);
-      x.n += 1;
+      const x = som.get(l.versie) || { s: 0, w: 0, zelf: 0, ander: 0 };
+      const zelf = groep_(l) === g, w = zelf ? 1 : ANDERE_GROEP;
+      x.s += w * (Math.log(l.sec) - r(l.a) - gem.get(l.team));
+      x.w += w;
+      x[zelf ? "zelf" : "ander"] += 1;
       som.set(l.versie, x);
     }
-    const uit = { effect: new Map([...som].map(([v, x]) => [v, x.s / (x.n + PUZZEL_DEMPING)])), aantal: new Map([...som].map(([v, x]) => [v, x.n])) };
-    D._effect.set(maat, uit);
+    const uit = { effect: new Map([...som].map(([v, x]) => [v, x.s / (x.w + PUZZEL_DEMPING)])), som };
+    D._effect.set(sleutel, uit);
     return uit;
   }
 
   // makers: names; returns null (no piece count or nobody), {geen: true, n} (fewer than 3 times on this size), or
-  // {sec, van, tot, n, puzzelN, expert, geschat}
+  // {sec, van, tot, n, puzzelZelf, puzzelAnder, expert, geschat}
   function voorspel(D, afbeelding, stukjes, makers) {
     if (!stukjes || !makers.length) return null;
     const f = ratingFactoren(D), r = (a) => f.get((a && a.rating) || 0) || 0;
@@ -158,7 +163,7 @@
       plus = f.expert;
     }
     if (ls.length < VOORSPEL_MIN) return { geen: true, n: ls.length, expert };
-    const { effect, aantal } = puzzelEffecten(D, maat, r);
+    const { effect, som: puzzelSom } = puzzelEffecten(D, maat, Math.min(makers.length, 5), r);
     const e = (l) => effect.get(l.versie) || 0;
     const nieuwst = Math.max(...ls.map((l) => dagNr(l.datum)));
     const ws = ls.map((l) => Math.exp(-0.5 * ((nieuwst - dagNr(l.datum)) / VOORSPEL_DAGEN) ** 2));
@@ -170,7 +175,8 @@
     const doel = m + r(D.afb[afbeelding]) + (plus ? plus : effect.get(versie) || 0);
     const rond = (x) => Math.round(x / 60) * 60;
     return { sec: rond(Math.exp(doel)), van: rond(Math.exp(doel - sd)), tot: rond(Math.exp(doel + sd)), n: ls.length,
-      puzzelN: plus ? 0 : aantal.get(versie) || 0, expert, geschat: !!plus };
+      puzzelZelf: plus ? 0 : (puzzelSom.get(versie) || {}).zelf || 0, puzzelAnder: plus ? 0 : (puzzelSom.get(versie) || {}).ander || 0,
+      expert, geschat: !!plus };
   }
 
   // "ongeveer 1:05 uur (tussen 0:58 en 1:12)", or "ongeveer 33 minuten (tussen 30 en 36)" under an hour
@@ -190,7 +196,15 @@
         + `Leg nog ${nog} keer ${maat}${makers.length === 1 ? " solo" : " met precies deze mensen"}, dan komt er een voorspelling.`;
     }
     return `Gerekend met ${v.n} tijden van ${wie}${makers.length === 1 ? " solo" : ""} op ${maat} (de recente tellen het zwaarst)`
-      + (v.geschat ? ", plus de extra tijd die een expertpuzzel kost." : `, de moeilijkheid${v.puzzelN ? ` en ${v.puzzelN} eerdere ${v.puzzelN === 1 ? "tijd" : "tijden"} op deze puzzel` : " van de puzzel"}.`);
+      + (v.geschat ? ", plus de extra tijd die een expertpuzzel kost." : `, de moeilijkheid${puzzelUitleg(v, makers.length)}.`);
+  }
+  // "en hoeveel sneller of langzamer dan normaal deze puzzel eerder ging: 1 keer solo en 2 keer met een ander aantal mensen (telt half)"
+  function puzzelUitleg(v, n) {
+    if (!v.puzzelZelf && !v.puzzelAnder) return " van de puzzel";
+    const keer = (k) => `${k} keer`;
+    const delen = [v.puzzelZelf ? `${keer(v.puzzelZelf)} ${n === 1 ? "solo" : `met ${Math.min(n, 5) === 5 ? "5 of meer" : n} mensen`}` : "",
+      v.puzzelAnder ? `${keer(v.puzzelAnder)} met een ander aantal mensen${v.puzzelZelf ? " (telt half)" : " (telt maar half)"}` : ""].filter(Boolean);
+    return ` en hoeveel sneller of langzamer dan normaal deze puzzel eerder ging: ${delen.join(" en ")}`;
   }
 
   // ---------------------------------------------------------------- one puzzle in a pop-up
