@@ -49,7 +49,11 @@
     nav.insertAdjacentHTML("beforeend", `<a href="/loggen/"${here ? ' aria-current="page"' : ""}>Loggen</a>`);
   }
 
-  // push messages on this device ("Up-to-date blijven"): the service worker /sw.js shows them
+  // push messages on this device: "logs" ("Up-to-date blijven" on the statistics) and "advent" (the bell on /advent/).
+  // One browser subscription for both; the server keeps per device which ones it wants, this device keeps the same
+  // list in localStorage, and the service worker /sw.js reads it (Cache Storage) to show only those.
+  const SOORTEN = "pz-meldingen";
+  const leesSoorten = () => { try { return JSON.parse(localStorage.getItem(SOORTEN)); } catch (e) { return null; } };
   const meldingen = {
     // can this browser get them at all? (an iPhone only as an app on the home screen)
     kan: () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
@@ -61,37 +65,57 @@
       const reg = await navigator.serviceWorker.getRegistration("/");
       return reg ? reg.pushManager.getSubscription() : null;
     },
+    // the kinds this device wants; a device from before the choice (subscribed, no list) only has "logs"
+    async soorten() {
+      const sub = await meldingen.abonnement().catch(() => null);
+      if (!sub) return [];
+      const l = leesSoorten();
+      return Array.isArray(l) ? l : ["logs"];
+    },
+    async isAan(soort = "logs") { return (await meldingen.soorten()).includes(soort); },
+    async bewaarSoorten(l) {
+      try { localStorage.setItem(SOORTEN, JSON.stringify(l)); } catch (e) { /* private window */ }
+      try { await (await caches.open("pz-push")).put("/pz-push/soorten", new Response(JSON.stringify(l))); } catch (e) { /* no caches */ }
+    },
     // the endpoint of this device when it gets messages, so a log from here doesn't notify itself
     async endpoint() {
       try { return ((await meldingen.abonnement()) || {}).endpoint || ""; } catch (e) { return ""; }
     },
-    async aan() {
+    async aan(soort = "logs") {
+      const oud = await meldingen.soorten();
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
       if ((await Notification.requestPermission()) !== "granted") throw new Error("Je hebt meldingen niet toegestaan.");
-      const r = await fetch("/api/push/sleutel", { cache: "no-store" });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(meldingen.fout(r, j));
-      const raw = atob(j.sleutel.replace(/-/g, "+").replace(/_/g, "/"));
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true,
-        applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+      let sub = await reg.pushManager.getSubscription();
+      const nieuw = !sub;
+      if (!sub) {
+        const r = await fetch("/api/push/sleutel", { cache: "no-store" });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(meldingen.fout(r, j));
+        const raw = atob(j.sleutel.replace(/-/g, "+").replace(/_/g, "/"));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true,
+          applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+      }
       try {
-        await meldingen.melden("/api/push/aan", sub.endpoint);
+        await meldingen.melden("/api/push/aan", sub.endpoint, soort);
       } catch (e) {
-        await sub.unsubscribe().catch(() => {}); // the server doesn't know this device, so it is not on
+        if (nieuw) await sub.unsubscribe().catch(() => {}); // the server doesn't know this device, so it is not on
         throw e;
       }
-      // what is on the site now counts as seen, so the first message is about a new puzzle
-      await meldingen.gezien();
+      await meldingen.bewaarSoorten([...new Set([...oud, soort])]);
+      // what is on the site now counts as seen, so the first message is about something new
+      await meldingen.gezien(undefined, soort);
     },
-    async uit() {
+    async uit(soort = "logs") {
       const sub = await meldingen.abonnement();
       if (!sub) return;
-      await meldingen.melden("/api/push/uit", sub.endpoint).catch(() => {});
-      await sub.unsubscribe();
+      const rest = (await meldingen.soorten()).filter((x) => x !== soort);
+      await meldingen.melden("/api/push/uit", sub.endpoint, soort).catch(() => {});
+      await meldingen.bewaarSoorten(rest);
+      if (!rest.length) await sub.unsubscribe();
     },
-    async melden(pad, endpoint) {
-      const r = await fetch(pad, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) });
+    async melden(pad, endpoint, soort = "logs") {
+      const r = await fetch(pad, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint, soort }) });
       if (!r.ok) throw new Error(meldingen.fout(r, await r.json().catch(() => ({}))));
     },
     fout: (r, j) => (r.status === 404 ? "Meldingen zijn nog niet klaar op de server. Probeer het later nog een keer."
@@ -99,17 +123,29 @@
     // on this device it is on: tell the server again (it may have lost it, or never got it)
     async opnieuw() {
       const sub = await meldingen.abonnement();
-      if (sub) await meldingen.melden("/api/push/aan", sub.endpoint);
+      if (!sub) return;
+      const l = await meldingen.soorten();
+      await meldingen.bewaarSoorten(l);
+      for (const soort of l) await meldingen.melden("/api/push/aan", sub.endpoint, soort);
     },
-    // the highest log number this device knows (the service worker reads it to tell what is new);
-    // without n: the newest log on the site now
-    async gezien(n) {
+    // the highest log (or advent) number this device knows (the service worker reads it to tell what is new);
+    // without n: the newest one on the site now
+    async gezien(n, soort = "logs") {
       try {
-        if (n == null) n = Math.max(0, ...(await data()).logs.map((l) => Number(String(l.id).replace(/\D/g, "")) || 0));
-        await (await caches.open("pz-push")).put("/pz-push/gezien", new Response(String(n)));
-      } catch (e) { /* no caches in a private window: then a message may also mention older logs */ }
+        const lijst = soort === "advent" ? "advent" : "logs";
+        if (n == null) n = Math.max(0, ...((await data())[lijst] || []).map((l) => Number(String(l.id).replace(/\D/g, "")) || 0));
+        await (await caches.open("pz-push")).put(lijst === "advent" ? "/pz-push/gezien-advent" : "/pz-push/gezien", new Response(String(n)));
+      } catch (e) { /* no caches in a private window: then a message may also mention older ones */ }
     },
   };
+
+  // "Advent" in the menu in December (until Driekoningen); the page itself is always there
+  const nu = new Date();
+  if (nav && (nu.getMonth() === 11 || (nu.getMonth() === 0 && nu.getDate() <= 6)) && !nav.querySelector('a[href="/advent/"]')) {
+    const loggen = nav.querySelector('a[href="/loggen/"]');
+    const hier = location.pathname.startsWith("/advent");
+    (loggen || nav.lastElementChild).insertAdjacentHTML(loggen ? "beforebegin" : "afterend", `<a href="/advent/"${hier ? ' aria-current="page"' : ""}>Advent</a>`);
+  }
 
   window.PZ = { esc, getal: (n) => getal.format(n), tijd, datum, sterren, data, admin, youtube, meldingen };
 })();

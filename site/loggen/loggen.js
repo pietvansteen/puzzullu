@@ -81,6 +81,7 @@
       for (const x of document.querySelectorAll(".tabs [role=tab]")) x.setAttribute("aria-selected", x === b);
       for (const p of document.querySelectorAll(".paneel")) p.hidden = p.dataset.paneel !== b.dataset.tab;
       if (b.dataset.tab === "videos") tekenVideos();
+      if (b.dataset.tab === "advent") advent.teken();
     });
   }
 
@@ -109,14 +110,16 @@
     document.addEventListener("click", (ev) => { if (!ev.target.closest(".zoekveld")) lijst.hidden = true; });
   }
 
-  // name chips with "Meer namen" and a field for a new name
-  function namenKiezer(boxId, nieuwId, knopId, bijWijzig = () => {}) {
+  // name chips with "Meer namen" and a field for a new name; enkel: only one name at a time,
+  // eerst(): names that are always shown (not behind "Meer namen")
+  function namenKiezer(boxId, nieuwId, knopId, bijWijzig = () => {}, { enkel = false, eerst = () => new Set() } = {}) {
     const gekozen = new Set();
     let alle = false;
     const box = $(boxId);
     const teken = () => {
       const lijst = personen();
-      const vaak = lijst.filter((n) => (D.keer[n] || 0) > VAAK || gekozen.has(n));
+      const voor = eerst();
+      const vaak = lijst.filter((n) => (D.keer[n] || 0) > VAAK || gekozen.has(n) || voor.has(n));
       const toon = alle ? lijst : vaak;
       box.innerHTML = toon.map((n) => `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${gekozen.has(n)}">${esc(n)}</button>`).join("")
         + (lijst.length > vaak.length ? `<button type="button" class="chip meer">${alle ? "Minder namen" : `Meer namen (${lijst.length - vaak.length})`}</button>` : "");
@@ -125,7 +128,8 @@
       const b = ev.target.closest(".chip");
       if (!b) return;
       if (b.classList.contains("meer")) alle = !alle;
-      else gekozen.has(b.dataset.v) ? gekozen.delete(b.dataset.v) : gekozen.add(b.dataset.v);
+      else if (gekozen.has(b.dataset.v)) gekozen.delete(b.dataset.v);
+      else { if (enkel) gekozen.clear(); gekozen.add(b.dataset.v); }
       teken();
       bijWijzig();
     });
@@ -135,6 +139,7 @@
       n = n.charAt(0).toUpperCase() + n.slice(1);
       const bekend = personen().find((p) => p.toLowerCase() === n.toLowerCase());
       if (!bekend) (D.personen = D.personen || []).push(n);
+      if (enkel) gekozen.clear();
       gekozen.add(bekend || n);
       alle = alle || !((D.keer[bekend || n] || 0) > VAAK);
       $(nieuwId).value = "";
@@ -371,6 +376,150 @@
       return [];
     }
   }
+
+  // ---------------------------------------------------------------- A2. an advent day
+
+  const advent = (() => {
+    const A = window.PZA;
+    let K = null, J = null, datumZelf = false;
+    const ditJaar = new Date().getFullYear();
+    const wie = namenKiezer("adv-wie", "adv-nieuw", "adv-nieuw-knop", () => kiesWie(), {
+      enkel: true, eerst: () => new Set(J ? [...J.rijen.map((r) => r.maker), ...J.dozen.flatMap((e) => e.eigenaren)] : []) });
+    const ik = () => wie.gekozen()[0] || "";
+    const mijnDagen = () => new Set(J ? J.rijen.filter((r) => r.maker === ik()).map((r) => r.dag) : []);
+
+    function teken() {
+      K = A.jaren(D);
+      if (!J || !K.lijst.some((x) => x.jaar === J.jaar)) J = K.lijst.find((x) => x.jaar === ditJaar) || K.lijst[0] || null;
+      else J = K.lijst.find((x) => x.jaar === J.jaar);
+      $("adv-jaren").innerHTML = K.lijst.map((x) => `<button type="button" class="chip" data-jaar="${x.jaar}" aria-pressed="${J && x.jaar === J.jaar}">${x.jaar}</button>`).join("")
+        || '<span class="muted">Er is nog geen adventskalender in de collectie. Voeg eerst een doos toe bij Dozen.</span>';
+      wie.teken();
+      kiesWie();
+    }
+
+    // a person chosen: their box, the next day they still have to do, and the date
+    function kiesWie() {
+      if (!J) return;
+      const vrij = J.dozen.filter((e) => !e.weg);
+      const standaard = ik() ? A.standaardDoos(J, ik()) : null;
+      $("adv-dozen").innerHTML = vrij.length
+        ? vrij.map((e) => `<label><input type="radio" name="adv-doos" value="${esc(e.id)}"${standaard && standaard.id === e.id ? " checked" : ""}> ${esc(e.eigenaren.length ? e.eigenaren.join(" & ") : "geen eigenaar")}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""}</label>`).join("")
+        : '<p class="muted">Niemand heeft de kalender van dit jaar. Voeg eerst een doos toe bij Dozen.</p>';
+      const klaar = mijnDagen();
+      const vandaag = J.jaar === ditJaar ? A.vandaagDag() : 0;
+      const eerste = Array.from({ length: A.DAGEN }, (_, i) => i + 1).find((d) => !klaar.has(d)) || A.DAGEN;
+      gekozenDag = vandaag && !klaar.has(vandaag) ? vandaag : eerste;
+      tekenDagen();
+      datumZelf = false;
+      zetDatum();
+    }
+
+    // the 24 little doors of the calendar; the ones this person has done already are ticked off
+    let gekozenDag = 1;
+    function tekenDagen() {
+      const klaar = mijnDagen();
+      $("adv-dag").innerHTML = Array.from({ length: A.DAGEN }, (_, i) => i + 1).map((d) =>
+        `<button type="button" class="adv-vakje${klaar.has(d) ? " klaar" : ""}" data-dag="${d}" aria-pressed="${d === gekozenDag}"`
+        + ` title="${d} december${klaar.has(d) ? ", al gelogd" : ""}"${klaar.has(d) ? " disabled" : ""}>${d}</button>`).join("");
+    }
+    $("adv-dag").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".adv-vakje");
+      if (!b || b.disabled) return;
+      gekozenDag = +b.dataset.dag;
+      tekenDagen();
+      zetDatum();
+    });
+
+    // the date: today for this year's calendar, else that day in December of its year (you can change it)
+    function zetDatum() {
+      if (datumZelf || !J) return;
+      const dag = gekozenDag;
+      $("adv-datum").value = J.jaar === ditJaar ? vandaag() : `${J.jaar}-12-${String(dag).padStart(2, "0")}`;
+      $("adv-datum-hint").textContent = `(de dag dat het vakje van ${dag} december gelegd is)`;
+    }
+    $("adv-datum").addEventListener("input", () => { datumZelf = true; });
+    $("adv-jaren").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".chip[data-jaar]");
+      if (!b) return;
+      J = K.lijst.find((x) => x.jaar === +b.dataset.jaar);
+      for (const x of $("adv-jaren").querySelectorAll(".chip")) x.setAttribute("aria-pressed", x === b);
+      wie.teken();
+      kiesWie();
+    });
+
+    $("p-advent").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fout = (t) => { $("adv-fout").textContent = t; };
+      fout("");
+      if (!J) return fout("Kies een kalender.");
+      const naam = ik();
+      if (!naam) return fout("Kies wie hem gelegd heeft.");
+      const doosId = (document.querySelector("input[name=adv-doos]:checked") || {}).value;
+      const doos = J.dozen.find((e) => e.id === doosId);
+      if (!doos) return fout("Kies de doos.");
+      const dag = gekozenDag;
+      if (mijnDagen().has(dag)) return fout(`${dag} december van ${naam} staat er al.`);
+      const [m, s] = ["a-m", "a-s"].map((id) => $(id).value.trim());
+      if (!m && !s) return fout("Vul de tijd in.");
+      const [nu, nm, ns] = [0, m || 0, s || 0].map(Number);
+      if (![nu, nm, ns].every(Number.isInteger) || nm > 59 || ns > 59 || nu < 0) return fout("De tijd klopt niet (minuten en seconden tot 59).");
+      if (nu + nm + ns === 0) return fout("Een tijd van 0:00:00? Dat is wel heel snel.");
+      const t = `${nu}:${String(nm).padStart(2, "0")}:${String(ns).padStart(2, "0")}`;
+      const d = $("adv-datum").value;
+      if (!d) return fout("Kies een datum.");
+      const knop = ev.submitter || $("p-advent").querySelector("button[type=submit]");
+      knop.disabled = true;
+      knop.textContent = "Opslaan…";
+      try {
+        const r = await bewaar("/api/advent", { exemplaar_id: doos.id, dag, maker: naam, tijd: t, datum: d, stil: await PZ.meldingen.endpoint() });
+        if (await PZ.meldingen.endpoint()) {
+          PZ.meldingen.gezien(Number(String(r.advent_id).replace(/\D/g, "")) || undefined, "advent");
+          if (r.log_id) PZ.meldingen.gezien(Number(String(r.log_id).replace(/\D/g, "")) || undefined);
+        }
+        const nu2 = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        const sec = nu * 3600 + nm * 60 + ns;
+        (D.advent = D.advent || []).push({ id: r.advent_id, exemplaar: doos.id, dag, maker: naam, sec, datum: d, ingevoerd: nu2 });
+        if (r.log_id) {
+          const tot = String(r.totaal || "").split(":").reduce((n, x) => n * 60 + Number(x), 0) || null;
+          D.logs.push({ id: r.log_id, exemplaar: doos.id, sec: tot, datum: d, makers: [naam], missend: 0, gefilmd: false, video: "", ingevoerd: nu2 });
+          D.keer[naam] = (D.keer[naam] || 0) + 1;
+          PD = null;
+          tekenLaatste();
+        }
+        adventFeest(naam, dag, sec, r);
+        for (const id of ["a-m", "a-s"]) $(id).value = "";
+        teken();
+      } catch (e) {
+        fout(e.message);
+      } finally {
+        knop.disabled = false;
+        knop.textContent = "Opslaan";
+      }
+    });
+
+    // after saving: the place among the others that day, the running sum, and the whole calendar after day 24
+    function adventFeest(naam, dag, sec, r) {
+      const K2 = A.jaren(D), J2 = K2.lijst.find((x) => x.jaar === J.jaar);
+      const st = A.jaarStand(J2), m = st.mensen.find((x) => x.naam === naam);
+      const zelfde = J2.rijen.filter((x) => x.dag === dag && x.sec != null).sort((x, y) => x.sec - y.sec);
+      const plek = zelfde.findIndex((x) => x.id === r.advent_id) + 1;
+      const regels = [`<p class="groot">${JUICH[Math.floor(Math.random() * JUICH.length)]} 🎄</p>`,
+        `<p>${dag} december van <b>${esc(naam)}</b> in <b>${A.kort(sec)}</b> is opgeslagen.</p>`];
+      if (zelfde.length > 1) {
+        regels.push(plek === 1 ? `<p>🥇 Snelste van de dag (van ${zelfde.length})!</p>`
+          : `<p>${plek}e van ${zelfde.length} op ${dag} december. Snelste: ${esc(zelfde[0].maker)} in ${A.kort(zelfde[0].sec)}.</p>`);
+      } else regels.push(`<p>De eerste tijd op ${dag} december.</p>`);
+      if (m) regels.push(`<p>Na ${m.n} ${m.n === 1 ? "dag" : "dagen"}: ${A.kort(m.som)}${m.n < A.DAGEN && m.voorspel ? `, eindtijd ongeveer ${tijd(m.voorspel)}` : ""}.</p>`);
+      if (r.log_id) regels.push(`<p>🎉 Alle 24 dagen! De hele kalender staat nu bij de puzzels, in <b>${esc(r.totaal || "")}</b>.</p>`);
+      else if (m && m.klaar) regels.push("<p>🎉 Alle 24 dagen! Er stond al een tijd van de hele kalender, dus er komt er geen bij.</p>");
+      regels.push('<p class="muted">De site is over een halve minuut bijgewerkt.</p>');
+      $("feest-tekst").innerHTML = regels.join("");
+      $("feest").showModal();
+    }
+
+    return { teken };
+  })();
 
   // ---------------------------------------------------------------- B. boxes
 

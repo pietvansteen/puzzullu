@@ -1,5 +1,5 @@
 /*
- * Puzzullu: writes to the tabs Afbeeldingen, Exemplaren, Logs, NK-tijden and Personen of "Jan van Haasteren Puzzel Collectie 3.0".
+ * Puzzullu: writes to the tabs Afbeeldingen, Exemplaren, Logs, Advent, NK-tijden and Personen of "Jan van Haasteren Puzzel Collectie 3.0".
  * Called by the API (api/api.py, from the password page /loggen/); it is a web app bound to the Sheet.
  *
  * Setup (once), see the README:
@@ -23,6 +23,12 @@
  *   addNkTijden       rijen [{puzzel, jaar, tijd "u:mm:ss", categorie "Team"|"Duo"|"Solo", ronde "Voorronde"|"Finale",
  *                     afbeelding_id, stukjes}] (from the sync, read on nklegpuzzelen.nl)  -> {ok, added}
  *                     a row that is already there (same puzzle or same time, in that year, category and round) is skipped
+ *   addAdventTijd     exemplaar_id (a box of an advent calendar), dag 1..24, makers [one name], tijd "u:mm:ss",
+ *                     datum "YYYY-MM-DD"  -> {ok, advent_id, log_id?, totaal?}
+ *                     One day of the calendar (54 pieces) in the tab Advent, never twice the same day of the same person
+ *                     on the same calendar. With a person's 24th day it also adds the whole calendar to Logs: solo, the
+ *                     sum of the 24 day times, on the box and the date of the last day done; not when that person already
+ *                     has a log of that calendar. The tab Advent is made when it is missing.
  * Answer: {"ok": true, ...} or {"error": "..."}
  *
  * Columns are found by their name in row 1, so the order of the columns in the Sheet does not matter.
@@ -47,7 +53,7 @@ function doPost(e) {
 
   const actions = { addLog: pzAddLog, addExemplaar: pzAddExemplaar, removeExemplaar: pzRemoveExemplaar,
     setMissing: pzSetMissing, setVideoUrl: pzSetVideoUrl, setRating: pzSetRating, addAfbeeldingen: pzAddAfbeeldingen,
-    addNkTijden: pzAddNkTijden };
+    addNkTijden: pzAddNkTijden, addAdventTijd: pzAddAdventTijd };
   const action = actions[body.action];
   if (!action) return pzAnswer({ error: "unknown action " + body.action });
 
@@ -76,9 +82,7 @@ function pzAddLog(b) {
   if (b.tijd && !/^\d{1,3}:[0-5]\d:[0-5]\d$/.test(b.tijd)) throw new Error("time must be u:mm:ss");
 
   const logs = pzTab("Logs");
-  let nr = 0;
-  pzColumn(logs, "log_id").forEach((v) => { const m = /^L(\d+)$/.exec(v); if (m) nr = Math.max(nr, Number(m[1])); });
-  const logId = "L" + String(nr + 1).padStart(4, "0");
+  const logId = pzNextId(logs, "log_id", "L");
   pzAppend(logs, "log_id", {
     log_id: logId,
     exemplaar_id: b.exemplaar_id,
@@ -212,7 +216,74 @@ function pzAddNkTijden(b) {
   return { ok: true, added: added };
 }
 
+const PZ_ADVENT_KOP = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op"];
+
+function pzAddAdventTijd(b) {
+  const ex = pzTab("Exemplaren");
+  const boxes = pzRows(ex);
+  const box = boxes.find((r) => r.exemplaar_id === String(b.exemplaar_id || "").trim());
+  if (!box) throw new Error("unknown box " + b.exemplaar_id);
+  if (!/^kerst-advent-kalender/.test(box.afbeelding_id)) throw new Error("this box is not an advent calendar");
+  const dag = Number(b.dag);
+  if (!(dag >= 1 && dag <= 24 && Math.round(dag) === dag)) throw new Error("day goes from 1 to 24");
+  const makers = pzNames(b.makers);
+  if (makers.length !== 1) throw new Error("an advent day is always done by one person");
+  const wie = makers[0];
+  if (!/^\d{1,3}:[0-5]\d:[0-5]\d$/.test(b.tijd || "")) throw new Error("time must be u:mm:ss");
+
+  let adv = SpreadsheetApp.getActive().getSheetByName("Advent");
+  if (!adv) {
+    adv = SpreadsheetApp.getActive().insertSheet("Advent");
+    adv.getRange(1, 1, 1, PZ_ADVENT_KOP.length).setValues([PZ_ADVENT_KOP]);
+    adv.setFrozenRows(1);
+  }
+  // the calendar is the picture of the box; the same person may use another box of the same calendar
+  const kalender = box.afbeelding_id;
+  const vanKalender = new Set(boxes.filter((r) => r.afbeelding_id === kalender).map((r) => r.exemplaar_id));
+  const eigen = pzRows(adv).filter((r) => r.advent_id && vanKalender.has(r.exemplaar_id)
+    && String(r.makers).trim().toLowerCase() === wie.toLowerCase());
+  if (eigen.some((r) => Number(r.dag) === dag)) throw new Error("dag " + dag + " van " + wie + " staat er al");
+
+  const adventId = pzNextId(adv, "advent_id", "A");
+  pzAppend(adv, "advent_id", {
+    advent_id: adventId, exemplaar_id: box.exemplaar_id, dag: dag, makers: wie, tijd: "'" + b.tijd,
+    datum: pzDate(b.datum), ingevoerd_op: new Date(),
+  }, { datum: "d-m-yyyy", ingevoerd_op: "d-m-yyyy hh:mm" });
+  pzAddPersons(makers);
+
+  // the 24th day: the whole calendar as a log, unless this person has one of this calendar already
+  const alle = eigen.concat([{ exemplaar_id: box.exemplaar_id, dag: String(dag), tijd: b.tijd, datum: b.datum, nieuw: true }]);
+  const dagen = new Set(alle.map((r) => Number(r.dag)));
+  if (dagen.size < 24) return { ok: true, advent_id: adventId };
+  const sec = (t) => String(t).replace(/^'/, "").trim().split(":").reduce((n, x) => n * 60 + Number(x), 0);
+  const totaal = alle.reduce((n, r) => n + sec(r.tijd), 0);
+  const logs = pzTab("Logs");
+  const alGelogd = pzRows(logs).some((r) => vanKalender.has(r.exemplaar_id)
+    && pzNames(String(r.makers).split(",")).some((m) => m.toLowerCase() === wie.toLowerCase()));
+  if (alGelogd || !(totaal > 0)) return { ok: true, advent_id: adventId };
+  // the last day done: the latest date (the Sheet shows d-m-yyyy), the newest row on a tie
+  const iso = (r) => r.nieuw ? r.datum : (/^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(r.datum) || []).slice(1).reverse()
+    .map((x, i) => (i ? x.padStart(2, "0") : x)).join("-");
+  const laatste = alle.reduce((x, r) => (iso(r) >= iso(x) ? r : x));
+  const u = Math.floor(totaal / 3600), m = Math.floor(totaal / 60) % 60, s = totaal % 60;
+  const tijd = u + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  const logId = pzNextId(logs, "log_id", "L");
+  pzAppend(logs, "log_id", {
+    log_id: logId, exemplaar_id: laatste.exemplaar_id, tijd: "'" + tijd, datum: pzDate(iso(laatste) || b.datum),
+    makers: wie, compleet: "ja", gefilmd: "nee", video_url: "", ingevoerd_op: new Date(),
+  }, { datum: "d-m-yyyy", ingevoerd_op: "d-m-yyyy hh:mm" });
+  return { ok: true, advent_id: adventId, log_id: logId, totaal: tijd };
+}
+
 // ---------------------------------------------------------------- helpers
+
+// the next id in a column of ids like L0535 or A0001
+function pzNextId(sheet, column, letter) {
+  let nr = 0;
+  const re = new RegExp("^" + letter + "(\\d+)$");
+  pzColumn(sheet, column).forEach((v) => { const m = re.exec(v); if (m) nr = Math.max(nr, Number(m[1])); });
+  return letter + String(nr + 1).padStart(4, "0");
+}
 
 function pzTab(name) {
   const sheet = SpreadsheetApp.getActive().getSheetByName(name);

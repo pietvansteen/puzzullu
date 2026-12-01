@@ -330,7 +330,7 @@
         knop.hidden = true;
         return;
       }
-      const aan = !!(await M.abonnement().catch(() => null));
+      const aan = await M.isAan("logs").catch(() => false);
       // on: a yellow bell; off: a crossed-out bell
       $("bel").classList.toggle("aan", aan);
       $("bel").textContent = aan ? "🔔" : "🔕";
@@ -352,7 +352,7 @@
       const knop = $("meld-knop");
       knop.disabled = true;
       try {
-        (await M.abonnement()) ? await M.uit() : await M.aan();
+        (await M.isAan("logs")) ? await M.uit("logs") : await M.aan("logs");
       } catch (e) {
         await teken();
         $("meld-fout").textContent = e.message || "Dat lukte niet.";

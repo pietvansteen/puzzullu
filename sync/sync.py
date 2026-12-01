@@ -26,7 +26,8 @@ shows that change (the item exists, and when "veld" is given, has that value).
 
 Settings via environment variables (see docker-compose.yml):
   SHEET_ID          ID of the Google Sheet (Jan van Haasteren Puzzel Collectie 3.0)
-  AFBEELDINGEN_GID / EXEMPLAREN_GID / LOGS_GID / NK_GID   gids of the tabs Afbeeldingen, Exemplaren, Logs, NK-tijden
+  AFBEELDINGEN_GID / EXEMPLAREN_GID / LOGS_GID / NK_GID / ADVENT_GID   gids of the tabs Afbeeldingen, Exemplaren,
+                    Logs, NK-tijden and Advent (the day times of the advent calendars, list "advent" in data.json)
   COLLECTIE_GID / UITGAVES_GID   gids of the old tabs (empty by default; only for the old layout)
   OUT_FILE          output path (default /data/data.json)
   INTERVAL          seconds between two syncs (default 86400); 0 = run once
@@ -63,6 +64,7 @@ GIDS = {
     "AFBEELDINGEN": os.environ.get("AFBEELDINGEN_GID", "1862380862"),
     "EXEMPLAREN": os.environ.get("EXEMPLAREN_GID", "1821732204"),
     "LOGS": os.environ.get("LOGS_GID", "1071758480"),
+    "ADVENT": os.environ.get("ADVENT_GID", "1201202624"),
 }
 OUT_FILE = os.environ.get("OUT_FILE", "/data/data.json")
 INTERVAL = int(os.environ.get("INTERVAL", "86400"))
@@ -226,6 +228,24 @@ def parse_new(tabs):
         "video": cell(r, c["video"]), "ingevoerd": iso_moment(cell(r, c["ingevoerd"])),
     } for r in rows[1:] if cell(r, c["id"])]  # a log may have no time (done, but not timed)
     return afbeeldingen, exemplaren, logs
+
+
+def parse_advent(rows):
+    """The Advent tab: one row per person per day of an advent calendar (24 days of 54 pieces), always solo.
+    Not in Logs, so the day times never count for records, badges or the prediction."""
+    if not rows:
+        return []
+    c = columns(rows[0], id=("advent_id",), ex=("exemplaar_id",), dag=("dag",), makers=("makers", "maker"),
+                tijd=("tijd",), datum=("datum",), ingevoerd=("ingevoerd_op",))
+    advent = []
+    for r in rows[1:]:
+        dag, wie = number(cell(r, c["dag"])), makers(cell(r, c["makers"]))
+        if not cell(r, c["id"]) or not dag or not 1 <= dag <= 24 or not wie:
+            continue
+        advent.append({"id": cell(r, c["id"]), "exemplaar": cell(r, c["ex"]), "dag": dag, "maker": wie[0],
+                       "sec": seconds(cell(r, c["tijd"])), "datum": iso_date(cell(r, c["datum"])),
+                       "ingevoerd": iso_moment(cell(r, c["ingevoerd"]))})
+    return sorted(advent, key=lambda a: a["id"])
 
 
 # ---------------------------------------------------------------- old layout
@@ -496,32 +516,40 @@ def build(tabs):
         "exemplaren": exemplaren,
         "logs": logs,
         "nk": parse_nk(tabs.get("NK"), afbeeldingen),
+        "advent": parse_advent(tabs.get("ADVENT")),
         "personen": personen,
     }
 
 
-# push messages for new logs: the logs data.json already had, so only new ones count (None = nothing known yet)
+# push messages for new logs and new advent times: the ids data.json already had, so only new ones count
+# (None = nothing known yet). Per list: "logs" and "advent" (a device chooses which messages it wants).
 PUSH_SUBJECT = os.environ.get("PUSH_SUBJECT", "https://puzzullu.funkyorbit.nl/")
-known_logs = None
+PUSH_LISTS = ("logs", "advent")
+known = None
+old_advent = []  # the advent list of the last data.json, kept when the Advent tab cannot be read
 
 
 def remember_logs():
-    global known_logs
+    global known, old_advent
     try:
         with open(OUT_FILE, encoding="utf-8") as f:
-            known_logs = {l["id"] for l in json.load(f).get("logs", [])}
+            old = json.load(f)
+        known = {k: {x["id"] for x in old.get(k) or []} for k in PUSH_LISTS}
+        old_advent = old.get("advent") or []
     except (OSError, ValueError, KeyError, TypeError):
-        known_logs = None
+        known = None
 
 
 def push_new_logs(data):
-    """After a sync: a push message to every device that asked for one, when there are new logs.
+    """After a sync: a push message to every device that asked for one, when there are new logs or advent times.
     On the very first sync (no old data.json) there is nothing to compare with, so no message."""
-    global known_logs
-    ids = {l["id"] for l in data["logs"]}
-    new = sorted(ids - known_logs) if known_logs is not None else []
-    known_logs = ids
-    if not new:
+    global known
+    ids = {k: {x["id"] for x in data.get(k) or []} for k in PUSH_LISTS}
+    new = {k: sorted(ids[k] - known.get(k, set())) for k in PUSH_LISTS} if known is not None else {}
+    if known is not None and not known.get("advent") and len(new.get("advent", [])) > 30:
+        new["advent"] = []  # the first read of the Advent tab with old days in it: not news
+    known = ids
+    if not any(new.values()):
         return
     try:
         push.notify(os.path.dirname(os.path.abspath(OUT_FILE)), new, PUSH_SUBJECT, log=log)
@@ -548,11 +576,14 @@ def sync_once():
     if not all(tabs.get(t) for t in NEW_TABS) and not tabs.get("COLLECTIE"):
         raise RuntimeError("Neither the new tabs nor Puzzel Collectie 2.0 could be read; keeping the old data.")
     data = build(tabs)
+    if tabs.get("ADVENT") is None and old_advent:
+        data["advent"] = list(old_advent)  # the Advent tab could not be read this time: keep what we had
+    old_advent[:] = data["advent"]
     if not data["afbeeldingen"]:
         raise RuntimeError("No puzzles found; keeping the old data.")
     write_atomic(data, OUT_FILE)
     log(f"OK ({data['layout']} layout): {len(data['afbeeldingen'])} puzzles, {len(data['exemplaren'])} boxes, "
-        f"{len(data['logs'])} logs, {len(data['nk'])} NK times -> {OUT_FILE}")
+        f"{len(data['logs'])} logs, {len(data['nk'])} NK times, {len(data['advent'])} advent times -> {OUT_FILE}")
     push_new_logs(data)
     return data
 

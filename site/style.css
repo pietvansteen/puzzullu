@@ -712,3 +712,105 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 .samen-lijst .wie { min-width: 0; }
 .samen-lijst .wie small { display: block; color: var(--muted); font-size: .84rem; }
 .samen-lijst .wanneer { color: var(--muted); font-size: .86rem; }
+
+/* ---------------------------------------------------------------- advent (/advent/) */
+.advent .kop-rij { align-items: center; }
+.advent .chips.jaren { margin: 0; }
+.advent-scroll { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.advent-scroll { width: fit-content; max-width: 100%; }
+.advent-tabel { width: auto; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.advent-tabel td, .advent-tabel thead th:not(.dag) { min-width: 4.6em; }
+.advent-tabel th, .advent-tabel td { padding: 5px 8px; white-space: nowrap; text-align: right; }
+.advent-tabel thead th { text-align: right; }
+.advent-tabel th.dag { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--paper); color: var(--ink); font: 600 .9rem/1.2 var(--f-display); }
+.advent-tabel th.dag small { display: inline; color: var(--muted); font-weight: 500; }
+.advent-tabel td.leeg { color: var(--line); }
+.advent-tabel td.snelst { background: rgba(255, 200, 69, .18); color: var(--accent); font-weight: 700; }
+.advent-tabel tr.vandaag th.dag, .advent-tabel tr.vandaag td { background: var(--surface); }
+.advent-tabel tr.vandaag td.snelst { background: rgba(255, 200, 69, .28); }
+.advent-tabel tr.vandaag th.dag { box-shadow: inset 3px 0 0 var(--accent); }
+.advent-tabel tfoot td, .advent-tabel tfoot th.dag { font-weight: 600; border-bottom: 1px solid var(--line); }
+.advent-tabel tfoot tr.som td, .advent-tabel tfoot tr.som th { border-top: 2px solid var(--line); }
+.advent-tabel tfoot small { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); }
+.advent-tabel a.mens { color: var(--ink); }
+.dag-knop { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.dag-knop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .advent-tabel { font-size: .8rem; }
+  .advent-tabel th, .advent-tabel td { padding: 5px 5px; }
+}
+
+/* the Puzzullu Kraslot */
+.kras-dialoog { max-width: min(360px, calc(100vw - 24px)); text-align: center; }
+.kras-dialoog .chips { justify-content: center; margin: 12px 0; }
+.kras { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px; border-radius: 14px; background: linear-gradient(160deg, #b3261e, #7d1712); color: #fff; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .25); }
+.kras.goud { background: linear-gradient(160deg, #f6d365, #c98d0c); color: #3d2600; }
+.kras-kop { margin: 0; font: 700 1.1rem/1.2 var(--f-display); letter-spacing: .02em; }
+.kras-veld { user-select: none; -webkit-user-select: none; position: relative; min-height: 170px; display: grid; place-items: center; border-radius: 10px; background: #fff8e7; color: #2a1d0a; overflow: hidden; }
+.kras-uitslag { padding: 14px; }
+.kras-uitslag p { margin: 4px 0; }
+.kras-groot { font: 700 1.25rem/1.2 var(--f-display); color: #b3261e; }
+.kras.goud .kras-groot { color: #8a5a00; }
+.kras-klein { font-size: .8rem; color: #6b5a40; }
+.kras-prijs { font-weight: 600; }
+.kras-badge { display: flex; justify-content: center; }
+.kras-laag { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; transition: opacity .5s; }
+.kras-laag.weg { opacity: 0; pointer-events: none; }
+.kras-voet { margin: 0; font-size: .85rem; }
+.kras-voet a, .kras-voet .link-btn { color: inherit; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1000; }
+.confetti span { position: absolute; top: -30px; animation: pz-val linear forwards; text-shadow: 0 0 4px rgba(0, 0, 0, .25); }
+@keyframes pz-val {
+  to { transform: translate(var(--zij), 110vh) rotate(var(--draai)); opacity: .8; }
+}
+
+/* Christmas: a Santa hat on "Advent" in the menu, snow on the advent page */
+.nav a[href="/advent/"] { position: relative; }
+.nav a[href="/advent/"]::before {
+  content: ""; position: absolute; top: -7px; left: 3px; width: 20px; height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 26'%3E%3Cpath d='M3 21C6 9 14 2 24 4c4 1 6 6 5 10-3-4-7-5-10-3s-4 6-4 10z' fill='%23d62828'/%3E%3Cpath d='M24 4c4 1 6 6 5 10-2-3-4-4-6-4 1-2 1-4 1-6z' fill='%23a81d1d'/%3E%3Crect x='1' y='19' width='18' height='6' rx='3' fill='%23fff'/%3E%3Ccircle cx='28.5' cy='15' r='3.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain; transform: rotate(-20deg); pointer-events: none;
+}
+@media (max-width: 640px) { .nav a[href="/advent/"]::before { top: -6px; left: 0; width: 17px; height: 14px; } }
+
+.sneeuw { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.sneeuw span { position: absolute; top: -20px; color: #fff; animation: pz-sneeuw linear infinite; }
+@keyframes pz-sneeuw { to { transform: translate(var(--zij), 105vh); } }
+.advent ~ footer, .advent, body:has(.advent) .top { position: relative; z-index: 1; }
+.besneeuwd { position: relative; width: fit-content; max-width: 100%; margin-top: 18px; }
+.besneeuwd::before {
+  content: ""; position: absolute; z-index: 2; top: -9px; left: -3px; right: -3px; height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 14V5c4-4 9-4 12 0s8 5 12 1 9-5 13 0 9 4 12 0 8-4 11 0v8z' fill='%23f4f8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 60px 16px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); pointer-events: none;
+}
+.besneeuwd .advent-scroll { margin-top: 0; }
+.besneeuwd .advent-tabel thead th { padding-top: 13px; }
+/* few people: wider columns, but not so wide that the times drift apart */
+.besneeuwd.ruim { width: min(100%, calc(6.5rem + var(--n) * 6.5rem)); }
+.besneeuwd.ruim .advent-scroll, .besneeuwd.ruim .advent-tabel { width: 100%; }
+@media (min-width: 561px) { .besneeuwd.ruim .advent-tabel { font-size: 1rem; } }
+.besneeuwd.ruim .advent-tabel th.dag { width: 1%; }
+.kras { position: relative; }
+.kras::before {
+  content: ""; position: absolute; top: -8px; left: 10px; right: 10px; height: 15px; z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 14V5c4-4 9-4 12 0s8 5 12 1 9-5 13 0 9 4 12 0 8-4 11 0v8z' fill='%23f4f8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 60px 15px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .2));
+}
+
+/* the kraslot signs in the table */
+.kras-teken { margin-left: 4px; font-size: .72rem; opacity: .5; filter: grayscale(1); }
+.kras-teken.gewonnen { opacity: .95; filter: none; }
+.kras-hint { display: inline-block; margin-left: 4px; color: var(--accent); font-size: .7rem; animation: pz-twinkel 2.6s ease-in-out infinite; }
+.kras-hint.goud { font-size: .85rem; text-shadow: 0 0 6px rgba(255, 200, 69, .8); }
+@keyframes pz-twinkel { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15) rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) { .kras-hint { animation: none; opacity: .8; } }
+
+/* Loggen, Advent: the 24 doors of the calendar */
+.adv-dagen { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 340px; }
+.adv-vakje {
+  aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: 600 1.05rem/1 var(--f-display); cursor: pointer;
+}
+.adv-vakje:hover:not(:disabled) { border-color: var(--accent); }
+.adv-vakje[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adv-vakje.klaar { position: relative; opacity: .4; cursor: default; }
+.adv-vakje.klaar::after { content: "✓"; position: absolute; right: 4px; bottom: 2px; font-size: .65rem; }
+.adv-vakje:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.veld small { font: 400 .8rem/1.3 var(--f-body); }

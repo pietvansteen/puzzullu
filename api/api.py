@@ -13,13 +13,16 @@ Puzzullu API behind nginx on /api/. Standard library only, no pip needed.
   POST /api/missend         missing pieces:  {exemplaar_id, missend}
   POST /api/video           a video link:    {log_id, video_url}
   POST /api/rating          difficulty:      {afbeelding_id, rating 1..5 | null}
+  POST /api/advent          an advent day:   {exemplaar_id, dag 1..24, maker, tijd "u:mm:ss", datum "YYYY-MM-DD"}
+                            (with the 24th day of a person the Apps Script also adds the whole calendar as a log)
 
 Push messages (no password; anyone can ask for a message on their own device):
   GET  /api/push/sleutel    the server's public VAPID key (made by the sync, data/vapid.json)
-  POST /api/push/aan        {endpoint}  this device wants a message when a puzzle is logged
-  POST /api/push/uit        {endpoint}  not any more
-/api/log may carry "stil": the endpoint of the device that logs, which then gets no message about it.
-The sync sends the messages (sync/push.py) as soon as data.json has new logs.
+  POST /api/push/aan        {endpoint, soort}  this device wants a message: soort "logs" (default, a puzzle is logged)
+                            or "advent" (a new advent day time)
+  POST /api/push/uit        {endpoint, soort}  not any more (the device is forgotten when it wants nothing)
+/api/log and /api/advent may carry "stil": the endpoint of the device that logs, which then gets no message about it.
+The sync sends the messages (sync/push.py) as soon as data.json has new logs or advent times.
 
 Every write action needs the password and goes to the Sheet's Apps Script (SHEET_WRITE_URL + SHEET_WRITE_SECRET,
 apps-script/Puzzullu.gs). After it the sync runs at once and waits until Google's CSV export shows the change.
@@ -197,6 +200,21 @@ def check_rating(b):
     return {"afbeelding_id": key(b.get("afbeelding_id"), "puzzel"), "rating": None if r is None else number(r, "De rating", 1, 5)}
 
 
+def check_advent(b):
+    tijd = str(b.get("tijd") or "")
+    if not TIME_RE.match(tijd) or tijd in ("0:00:00", "00:00:00"):
+        raise Invalid("Vul de tijd in (u:mm:ss).")
+    datum = str(b.get("datum") or "")
+    try:
+        if not DATE_RE.match(datum):
+            raise ValueError
+        time.strptime(datum, "%Y-%m-%d")
+    except ValueError:
+        raise Invalid("Kies een datum.")
+    return {"exemplaar_id": key(b.get("exemplaar_id"), "doos"), "dag": number(b.get("dag"), "De dag", 1, 24),
+            "makers": names([b.get("maker")] if b.get("maker") else [], "naam"), "tijd": tijd, "datum": datum}
+
+
 ACTIONS = {
     "/api/log": ("addLog", check_log, lambda b, r: {"lijst": "logs", "id": r.get("log_id")}),
     "/api/exemplaar": ("addExemplaar", check_exemplaar, lambda b, r: {"lijst": "exemplaren", "id": r.get("exemplaar_id")}),
@@ -209,6 +227,7 @@ ACTIONS = {
                    lambda b, r: {"lijst": "logs", "id": b["log_id"], "veld": "video", "waarde": b["video_url"]}),
     "/api/rating": ("setRating", check_rating,
                     lambda b, r: {"lijst": "afbeeldingen", "id": b["afbeelding_id"], "veld": "rating", "waarde": b["rating"]}),
+    "/api/advent": ("addAdventTijd", check_advent, lambda b, r: {"lijst": "advent", "id": r.get("advent_id")}),
 }
 
 
@@ -310,13 +329,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
         endpoint = (b or {}).get("endpoint")
         if not valid_endpoint(endpoint):
             return self.send(400, {"error": "Deze browser kan geen meldingen ontvangen."})
+        soort = (b or {}).get("soort") or "logs"
+        if soort not in ("logs", "advent"):
+            return self.send(400, {"error": "Onbekende soort melding."})
 
         def change(data):
-            subs = [s for s in data.get("abonnees", []) if isinstance(s, dict) and s.get("endpoint") != endpoint]
-            if path == "/api/push/aan":
-                if len(subs) >= MAX_PUSH:
+            subs = [s for s in data.get("abonnees", []) if isinstance(s, dict)]
+            oud = next((s for s in subs if s.get("endpoint") == endpoint), None)
+            subs = [s for s in subs if s is not oud]
+            wil = set(oud.get("wil") if oud and isinstance(oud.get("wil"), list) else ["logs"] if oud else [])
+            wil = wil | {soort} if path == "/api/push/aan" else wil - {soort}
+            if wil:
+                if not oud and len(subs) >= MAX_PUSH:
                     return False
-                subs.append({"endpoint": endpoint, "sinds": datetime.now().isoformat(timespec="seconds")})
+                subs.append({"endpoint": endpoint, "sinds": (oud or {}).get("sinds") or datetime.now().isoformat(timespec="seconds"),
+                             "wil": sorted(wil)})
             data["abonnees"] = subs
             return True
 
@@ -346,9 +373,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(502, {"error": f"De Sheet zei: {(result or {}).get('error', 'geen antwoord')}"})
         # the device that logs gets no push message about its own log
         stil = b.get("stil")
-        if path == "/api/log" and result.get("log_id") and valid_endpoint(stil):
+        eigen = [result.get(k) for k in ("log_id", "advent_id") if isinstance(result.get(k), str)]
+        if path in ("/api/log", "/api/advent") and eigen and valid_endpoint(stil):
             try:
-                push_file("push-stil.json", lambda d: d.__setitem__(result["log_id"], {"e": stil, "t": time.time()}))
+                push_file("push-stil.json", lambda d: d.update({i: {"e": stil, "t": time.time()} for i in eigen}))
             except OSError as e:
                 log(f"push-stil.json: {e}")
         ask_sync(wacht=wait_for(fields, result))

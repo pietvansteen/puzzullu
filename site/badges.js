@@ -249,6 +249,35 @@
 
   const ALLE = [...RANG, ...SPECIAAL, ...FEESTBADGES];
 
+  // Advent <year>: all 24 day times of that year's advent calendar on /advent/ (one gold badge per year,
+  // only shown once reached). The day times are in D.advent, not in the logs.
+  const adventBadges = new Map();
+  function adventBadge(jaar) {
+    if (!adventBadges.has(jaar)) {
+      adventBadges.set(jaar, { id: `advent-${jaar}`, naam: `Advent ${jaar}`, glyph: "adventster", speciaal: true, goud: true, advent: jaar,
+        uitleg: `Leg alle 24 dagen van de adventskalender van ${jaar} en log elke dagtijd.`, grenzen: [24], tekst: telwoord("dag", "dagen") });
+    }
+    return adventBadges.get(jaar);
+  }
+  // per year the days this person has, and the log of the whole calendar (or null) for the date and the puzzle
+  function adventVan(D, wie) {
+    const uit = [];
+    const jaarVan = (exId) => { const e = D.ex && D.ex[exId]; const a = e && D.afb[e.afbeelding]; return a && /^kerst-advent-kalender/.test(a.id) ? a.jaar : null; };
+    const dagen = new Map();
+    for (const r of D.advent || []) {
+      const j = r.maker === wie && jaarVan(r.exemplaar);
+      if (!j) continue;
+      if (!dagen.has(j)) dagen.set(j, new Set());
+      dagen.get(j).add(r.dag);
+    }
+    for (const [j, set] of dagen) {
+      if (set.size < 24) continue;
+      const log = opVolgorde(D.logs.filter((l) => l.makers.includes(wie) && jaarVan(l.exemplaar) === j)).pop() || null;
+      uit.push({ b: adventBadge(j), waarde: set.size, rang: 1, behaald: [log] });
+    }
+    return uit.sort((x, y) => y.b.advent - x.b.advent);
+  }
+
   // ---------------------------------------------------------------- per person
 
   const opVolgorde = (logs) => [...logs].sort((x, y) => (x.datum || "").localeCompare(y.datum || "") || x.id.localeCompare(y.id));
@@ -289,7 +318,7 @@
         }
       }
       return { b, waarde, rang: behaald.length, behaald };
-    });
+    }).concat(adventVan(D, wie));
   }
 
   // the ranks a new log brings, per maker: [{wie, nieuw: [{b, rang}]}]
@@ -367,6 +396,7 @@
     roos: '<circle r="22"/><circle r="13"/><circle class="v" r="4.5"/>',
     // holidays
     kerstboom: '<path d="M0,-24L-12,-6H-6L-18,12H18L6,-6H12Z"/><path d="M0,12V22"/>',
+    adventster: `<rect x="-19" y="-4" width="38" height="26" rx="3"/><path d="M-19,5H19M-19,14H19M-6,-4V22M7,-4V22"/><path class="v" d="${ster(10, 4.5)}" transform="translate(0 -16)"/>`,
     kaars: '<rect x="-7" y="-4" width="14" height="26" rx="2"/><path class="v" d="M0,-24C5,-17 6,-13 0,-9C-6,-13 -5,-17 0,-24Z"/>',
     mijter: '<path d="M-14,22V-4C-14,-14 -6,-20 0,-26C6,-20 14,-14 14,-4V22Z"/><path d="M0,-14V6M-7,-6H7"/>',
     kroon: '<path d="M-22,12L-24,-12L-11,0L0,-18L11,0L24,-12L22,12Z"/><path d="M-22,20H22"/>',
@@ -424,12 +454,13 @@
   function svg(b, rang, maat = 72) {
     defs();
     const aan = rang > 0;
-    const stijl = b.feest && aan ? { inkt: b.inkt || "#fff", rand: "rgba(0,0,0,.35)" } : STIJL[b.speciaal && aan ? 5 : rang];
-    const vul = !aan ? "#13254a" : b.feest ? (b.kleur === "regenboog" ? "url(#pzb-regenboog)" : `url(#pzb-f-${b.id})`) : `url(#pzb-${NAAM[b.speciaal ? 5 : rang]})`;
+    const niveau = b.goud ? 4 : b.speciaal ? 5 : rang;
+    const stijl = b.feest && aan ? { inkt: b.inkt || "#fff", rand: "rgba(0,0,0,.35)" } : STIJL[aan ? niveau : 0];
+    const vul = !aan ? "#13254a" : b.feest ? (b.kleur === "regenboog" ? "url(#pzb-regenboog)" : `url(#pzb-f-${b.id})`) : `url(#pzb-${NAAM[niveau]})`;
     const r = b.speciaal || b.feest ? 0 : rang;
     const extra = !aan ? ""
       : r === 1 ? `<rect x="38" y="38" width="324" height="324" fill="url(#pzb-nerf)" clip-path="url(#pzb-vorm)"/>`
-        : (r === 5 || b.speciaal) ? `<g clip-path="url(#pzb-vorm)" fill="#fff"><path d="M100,100L200,180L300,100Z" fill-opacity=".35"/><path d="M100,100L200,180L100,300Z" fill-opacity=".12"/><path d="M300,100L200,180L300,300Z" fill-opacity=".22"/><path d="M100,300L200,180L300,300Z" fill-opacity=".05"/></g><path d="${STUK}" fill="url(#pzb-glans)"/>`
+        : (r === 5 || (b.speciaal && !b.goud)) ? `<g clip-path="url(#pzb-vorm)" fill="#fff"><path d="M100,100L200,180L300,100Z" fill-opacity=".35"/><path d="M100,100L200,180L100,300Z" fill-opacity=".12"/><path d="M300,100L200,180L300,300Z" fill-opacity=".22"/><path d="M100,300L200,180L300,300Z" fill-opacity=".05"/></g><path d="${STUK}" fill="url(#pzb-glans)"/>`
           : `<path d="${STUK}" fill="url(#pzb-glans)"/>`;
     const stippen = b.grenzen.length > 1
       ? b.grenzen.map((_, i) => `<circle cx="${160 + i * 20}" cy="280" r="7.5" fill="${i < rang ? stijl.inkt : "none"}" stroke="${stijl.inkt}" stroke-width="3.5"/>`).join("") : "";
@@ -440,5 +471,5 @@
       + stippen + "</svg>";
   }
 
-  window.PZB = { RANG, SPECIAAL, FEEST: FEESTBADGES, ALLE, RANGEN, van, nieuw, svg, rangNaam, waardeTekst, grensTekst, voortgang, feestVan, opVolgorde, uitleg };
+  window.PZB = { RANG, SPECIAAL, FEEST: FEESTBADGES, ALLE, RANGEN, van, nieuw, svg, adventBadge, rangNaam, waardeTekst, grensTekst, voortgang, feestVan, opVolgorde, uitleg };
 })();

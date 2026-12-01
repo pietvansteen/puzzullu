@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1f3f">
+<style>html { background: #0f1f3f; color-scheme: dark; }</style>
+<title>Advent · Puzzullu</title>
+<meta name="description" content="De adventskalenders van Puzzullu: per dag de tijd van iedereen naast elkaar, de lopende som en de voorspelde eindtijd.">
+<link rel="icon" href="/logo.svg?v=2.2.0-161621" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Puzzullu">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/style.css?v=2.2.0-161621">
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/" aria-label="Puzzullu, overzicht">
+    <img src="/logo.svg?v=2.2.0-161621" width="44" height="44" alt="">
+    <span>Puzzullu</span>
+  </a>
+  <nav class="nav" aria-label="Pagina's">
+    <a href="/">Overzicht</a>
+    <a href="/statistieken/">Statistieken</a>
+    <a href="/generator/">Generator</a>
+    <a href="/advent/" aria-current="page">Advent</a>
+  </nav>
+</header>
+
+
+<main class="wrap advent">
+  <section class="hero">
+    <h1>Adventskalender 🎄</h1>
+    <p>24 dagen, elke dag 54 stukjes. Hier zie je per dag ieders tijd naast elkaar, hoe iedereen ervoor staat en wat de eindtijd ongeveer wordt.</p>
+  </section>
+
+  <section class="blok">
+    <div class="kop-rij">
+      <div class="chips jaren open" id="jaren" role="group" aria-label="Jaar"></div>
+      <button type="button" class="bel" id="bel" aria-controls="meldingen" aria-expanded="false" title="Meldingen" hidden>🔔</button>
+    </div>
+    <div class="meldingen" id="meldingen" hidden>
+      <button type="button" class="sluit" id="meld-sluit" aria-label="Sluiten" title="Sluiten">×</button>
+      <p><b>🔔 Adventmeldingen</b> <span id="meld-tekst"></span></p>
+      <button type="button" class="knop klein" id="meld-knop" hidden></button>
+      <p class="fout" id="meld-fout" role="alert"></p>
+    </div>
+    <div class="advent-wrap" id="advent-wrap"><p class="empty">Laden…</p></div>
+    <p class="muted klein" id="advent-uitleg"></p>
+  </section>
+
+  <dialog class="feest kras-dialoog" id="wie-dialoog" aria-labelledby="wie-kop">
+    <h2 id="wie-kop">Wie ben je?</h2>
+    <p class="muted">Dit apparaat onthoudt het.</p>
+    <div class="chips" id="wie-keuze"></div>
+    <form method="dialog"><button class="link-btn">Annuleren</button></form>
+  </dialog>
+
+  <dialog class="feest kras-dialoog" id="kras-dialoog" aria-label="Kraslot">
+    <div class="kras" id="kras">
+      <p class="kras-kop" id="kras-kop">Puzzullu Kraslot</p>
+      <div class="kras-veld" id="kras-veld">
+        <div class="kras-uitslag" id="kras-uitslag"></div>
+        <canvas class="kras-laag" id="kras-laag" aria-hidden="true"></canvas>
+      </div>
+      <p class="kras-voet" id="kras-voet"></p>
+    </div>
+    <form method="dialog"><button class="knop">Sluiten</button></form>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+  </dialog>
+</main>
+
+<footer class="wrap"><span>Puzzullu</span> <a class="version" href="/wat-is-nieuw/">v2.2.0 · Wat is nieuw</a></footer>
+<script src="/shared.js?v=2.2.0-161621"></script>
+<script src="/rekenen.js?v=2.2.0-161621"></script>
+<script src="/badges.js?v=2.2.0-161621"></script>
+<script src="/advent/kalender.js?v=2.2.0-161621"></script>
+<script src="/advent/advent.js?v=2.2.0-161621"></script>
+</body>
+</html>

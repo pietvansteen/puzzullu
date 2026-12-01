@@ -12,7 +12,7 @@ Google Sheet ──(dagelijks, of meteen)──> sync ──> data/data.json ─
 
 | Map | Wat |
 |---|---|
-| `site/` | De website: `index.html` + `overzicht.js` (overzicht), `statistieken/` (in tabbladen, met records-muur en kalender), `persoon/` (eigen pagina per puzzelaar: weekreeks, jaaroverzicht, badges), `generator/`, `loggen/`, `wat-is-nieuw/` (release notes), `shared.js`, `rekenen.js` (gedeelde berekeningen en de voorspelling), `badges.js`, `style.css`, `logo.svg` |
+| `site/` | De website: `index.html` + `overzicht.js` (overzicht), `statistieken/` (in tabbladen, met records-muur en kalender), `persoon/` (eigen pagina per puzzelaar: weekreeks, jaaroverzicht, badges), `generator/`, `advent/` (dagtijden van de adventskalender), `loggen/`, `wat-is-nieuw/` (release notes), `shared.js`, `rekenen.js` (gedeelde berekeningen en de voorspelling), `badges.js`, `style.css`, `logo.svg` |
 | `sync/sync.py` | Haalt de tabbladen van de Sheet op als CSV en schrijft `data/data.json` |
 | `sync/nk.py` | Leest één keer per dag de uitslagen van afgelopen NK-wedstrijden op nklegpuzzelen.nl, en zet nieuwe winnende tijden in het tabblad NK-tijden (via de Apps Script) |
 | `sync/jvh.py` | Haalt één keer per dag de JvH-catalogus op (alle afbeeldingen en alle uitgaves) uit het digitaal museum van jvh-puzzels.nl |
@@ -64,6 +64,7 @@ De site gebruikt de bestaande tunnel van funkyorbit.nl; Puzzullu heeft geen eige
 De pagina `/loggen/` staat niet in het menu voor bezoekers. Je logt één keer in met het wachtwoord uit `ADMIN_TOKEN` (`.env`); daarna onthoudt dat apparaat het en staat **Loggen 🔒** in het menu. Daar kun je:
 
 - **Tijd loggen**: puzzel en doos kiezen, wie, de tijd, de datum, compleet of niet, gefilmd. Zodra puzzel en mensen gekozen zijn, staat er een voorspelling van de tijd. Daarna zie je of het een record is, hoe de tijd zich verhoudt tot de voorspelling en tot de winnaar van het NK (alleen als het aantal mensen klopt: solo 1, duo 2, team 4), en welke nieuwe badges er gehaald zijn.
+- **Advent**: één dag van de adventskalender loggen: kalender (jaar), wie (altijd solo), doos (staat al goed: de doos die je eerder voor advent gebruikte, anders je eigen), dag, tijd en datum. Ook dagen van eerdere jaren kun je hier nog invoeren. Is het iemands 24e dag, dan komt de hele kalender er vanzelf bij als gewone puzzel: solo, met de som als tijd, op de datum en de doos van de laatst gelegde dag (niet als die persoon die kalender al gelogd heeft).
 - **Dozen**: een doos toevoegen (heeft dezelfde eigenaar die versie al, dan wordt het doos 2), missende stukjes aanpassen of een doos weghalen. Een weggehaalde doos blijft in de Sheet met status `weg`, zodat de tijden blijven bestaan.
 - **Video's**: een YouTube-link toevoegen bij gefilmde puzzels.
 - **Rating**: de moeilijkheid (1–5) van een puzzel. Dat kan ook rechtstreeks in de Sheet, in tabblad Afbeeldingen, kolom `rating`.
@@ -80,17 +81,21 @@ Na een wijziging in `Puzzullu.gs`: *Implementeren > Implementaties beheren*, bew
 
 Met de Apps Script voegt de sync ook nieuwe puzzels van de JvH-site toe aan het tabblad Afbeeldingen, en nieuwe NK-uitslagen van nklegpuzzelen.nl aan het tabblad NK-tijden (één keer per dag; nooit dubbel, ook niet als de puzzel in de Sheet een andere naam heeft).
 
+## Advent
+
+`/advent/` laat per jaar de dagtijden van de adventskalender zien (24 dagen van 54 stukjes): per dag ieders tijd naast elkaar, de snelste gemarkeerd, en per persoon de lopende som, de voorspelde eindtijd, het gemiddelde en hoe vaak iemand de snelste was. De dagtijden staan in het tabblad `Advent` van de Sheet (kolommen `advent_id`, `exemplaar_id`, `dag`, `makers`, `tijd`, `datum`, `ingevoerd_op`), niet in `Logs`, zodat ze niet meetellen voor records, badges en statistieken. In december staat Advent in het menu.
+
 ## Meldingen
 
-Op de statistieken (bij Laatst gemaakt) kan iedereen op zijn eigen apparaat meldingen aanzetten: zodra de sync een nieuwe tijd in de Sheet ziet, krijgt elk aangemeld apparaat een melding, behalve het apparaat dat de tijd zelf logde. Er is niets in te stellen: de sync maakt de sleutels de eerste keer zelf (`data/vapid.json`), en de aanmeldingen staan in `data/push.json`. Op de iPhone werkt het alleen als Puzzullu op het beginscherm staat (iOS 16.4 of nieuwer).
+Op de statistieken (bij Laatst gemaakt) kan iedereen op zijn eigen apparaat meldingen aanzetten: zodra de sync een nieuwe tijd in de Sheet ziet, krijgt elk aangemeld apparaat een melding, behalve het apparaat dat de tijd zelf logde. Los daarvan zet je met de bel op `/advent/` meldingen aan voor nieuwe adventtijden. Er is niets in te stellen: de sync maakt de sleutels de eerste keer zelf (`data/vapid.json`), en de aanmeldingen staan in `data/push.json`. Op de iPhone werkt het alleen als Puzzullu op het beginscherm staat (iOS 16.4 of nieuwer).
 
 ## Veiligheid
 
 - **Geen open poorten.** De site is alleen via de Cloudflare Tunnel bereikbaar; die maakt zelf een verbinding naar buiten. De tunnel stuurt alleen door naar de webserver (nginx), niet naar de rest van de NAS.
 - **De site zelf is alleen lezen.** nginx serveert vaste bestanden en `data.json`; de mappen zijn read-only in de containers.
-- **De API kan maar zes dingen**: een tijd, een doos, een doos weg, missende stukjes, een video-link en een rating. Elke invoer wordt streng gecontroleerd (vaste formaten voor tijd, datum, ID's en aantallen, namen zonder komma's en nooit beginnend met `= + - @`, video-links alleen naar YouTube: `youtube.com` of `youtu.be`, via `https://`; ook de site linkt alleen daarnaar). Er wordt nooit iets van de invoer uitgevoerd: geen shell, geen `eval`, geen database, geen uploads.
+- **De API kan maar zeven dingen**: een tijd, een adventdag, een doos, een doos weg, missende stukjes, een video-link en een rating. Elke invoer wordt streng gecontroleerd (vaste formaten voor tijd, datum, ID's en aantallen, namen zonder komma's en nooit beginnend met `= + - @`, video-links alleen naar YouTube: `youtube.com` of `youtu.be`, via `https://`; ook de site linkt alleen daarnaar). Er wordt nooit iets van de invoer uitgevoerd: geen shell, geen `eval`, geen database, geen uploads.
 - **Wachtwoord**: `ADMIN_TOKEN`, vergeleken in constante tijd; na 10 foute pogingen per adres een kwartier niets.
-- **Schrijven gebeurt bij Google, niet op de NAS.** De API stuurt een actie naar de Apps Script met een geheime sleutel (`SHEET_WRITE_SECRET`); de Apps Script kent alleen die zeven acties en kan geen rijen wissen.
+- **Schrijven gebeurt bij Google, niet op de NAS.** De API stuurt een actie naar de Apps Script met een geheime sleutel (`SHEET_WRITE_SECRET`); de Apps Script kent alleen die acht acties en kan geen rijen wissen.
 - **Gegevens uit de Sheet zijn tekst.** De sync leest de Sheet als CSV (formules worden niet uitgevoerd, alleen hun uitkomst als tekst), en de site toont alle tekst ge-escaped, dus een naam of titel kan geen code op de pagina worden.
 - **Geheimen staan alleen in `.env` op de server**, niet in git.
 - **Meldingen** (Up-to-date blijven): aanmelden kan zonder wachtwoord, maar de server bewaart alleen het adres dat de browser geeft, en alleen als dat bij een pushdienst van Google, Mozilla, Apple of Microsoft hoort. Naar andere adressen stuurt de server nooit iets. Hooguit 500 apparaten en 30 aanmeldingen per uur per adres. Een melding is leeg ("er is iets nieuws"); de telefoon haalt zelf `data.json` op. De sleutels (`data/vapid.json`) maakt de sync zelf en worden niet door nginx geserveerd.

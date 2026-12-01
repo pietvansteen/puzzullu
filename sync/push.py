@@ -1,11 +1,12 @@
 """
 Web push without payload, standard library only: "there is something new", after which the service worker
-(site/sw.js) fetches /data.json itself and shows the newest log. Without a payload nothing has to be encrypted;
+(site/sw.js) fetches /data.json itself and shows the newest log or advent time. Without a payload nothing has to be encrypted;
 only the VAPID signature (ES256: ECDSA on P-256 with SHA-256) is needed, which is done here in plain Python.
 
 Files next to data.json (the API writes the first two, the sync reads them):
-  push.json       {"abonnees": [{"endpoint", "sinds"}]}  devices that want a message
-  push-stil.json  {"<log id>": {"e": endpoint, "t": time}}  the device that logged it gets no message about it
+  push.json       {"abonnees": [{"endpoint", "sinds", "wil": ["logs", "advent"]}]}  devices that want a message
+                  (without "wil": only logs)
+  push-stil.json  {"<log or advent id>": {"e": endpoint, "t": time}}  the device that logged it gets no message about it
   vapid.json      {"d", "x", "y"}                        the server's key pair, made once (never served by nginx)
 All three are changed under an flock on push.lock, so the API and the sync never overwrite each other.
 """
@@ -163,23 +164,36 @@ def send(endpoint, k, subject, timeout=10):
         return e.code
 
 
-def notify(folder, new_ids, subject, log=print):
-    """Tell every device about new logs, except a device that made all of them itself.
+def wants(sub):
+    """The messages a device wants: "logs" (a puzzle was logged) and/or "advent" (a new advent day time).
+    Devices from before there was a choice only have "logs"."""
+    w = sub.get("wil")
+    return {x for x in w if x in ("logs", "advent")} if isinstance(w, list) else {"logs"}
+
+
+def notify(folder, new, subject, log=print):
+    """Tell every device about new logs and advent times ({"logs": [ids], "advent": [ids]}), once per device,
+    only about the lists it wants, and not when it made all of those itself.
     Devices the push service no longer knows (404/410) are removed."""
+    if isinstance(new, list):
+        new = {"logs": new}
+    all_ids = {i for ids in new.values() for i in ids}
     k = keys(folder)
     with locked(folder):
         subs = read(folder, "push.json", {}).get("abonnees", [])
         stil = read(folder, "push-stil.json", {})
-        # forget the entries for these logs, and any older than a day (a log the sync never saw)
+        # forget the entries for these ids, and any older than a day (an id the sync never saw)
         cutoff = time.time() - 24 * 3600
-        write(folder, "push-stil.json", {i: v for i, v in stil.items() if i not in new_ids
+        write(folder, "push-stil.json", {i: v for i, v in stil.items() if i not in all_ids
                                           and isinstance(v, dict) and v.get("t", 0) > cutoff})
-    makers = {(stil.get(i) or {}).get("e") for i in new_ids} if isinstance(stil, dict) else {None}
-    own = next(iter(makers)) if len(makers) == 1 else None
+    door = lambda i: (stil.get(i) or {}).get("e") if isinstance(stil, dict) else None
     dead, sent = set(), 0
     for sub in subs:
         e = sub.get("endpoint")
-        if not valid_endpoint(e) or (own and e == own):
+        if not valid_endpoint(e):
+            continue
+        ids = [i for soort in wants(sub) for i in new.get(soort, [])]
+        if not ids or all(door(i) == e for i in ids):
             continue
         try:
             status = send(e, k, subject)
@@ -197,4 +211,5 @@ def notify(folder, new_ids, subject, log=print):
             data = read(folder, "push.json", {})
             data["abonnees"] = [s for s in data.get("abonnees", []) if s.get("endpoint") not in dead]
             write(folder, "push.json", data)
-    log(f"push: {len(new_ids)} new log(s), sent to {sent} device(s)" + (f", {len(dead)} removed" if dead else ""))
+    log(f"push: {len(new.get('logs', []))} new log(s), {len(new.get('advent', []))} new advent time(s), "
+        f"sent to {sent} device(s)" + (f", {len(dead)} removed" if dead else ""))

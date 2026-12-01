@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get("PORT", "8091"))
 API_PORT = 8001
 API = f"http://127.0.0.1:{API_PORT}"
-TABS = ("COLLECTIE", "UITGAVES", "NK", "AFBEELDINGEN", "EXEMPLAREN", "LOGS")
+TABS = ("COLLECTIE", "UITGAVES", "NK", "AFBEELDINGEN", "EXEMPLAREN", "LOGS", "ADVENT")
 
 
 def read_env():

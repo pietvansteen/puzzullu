@@ -1,4 +1,13 @@
 [
+ {"version": "2.2.0",
+  "date": "2026-12-01",
+  "changes": [
+  "Nieuwe [pagina voor de adventskalender](/advent/): per dag de tijden van iedereen naast elkaar, met de snelste van de dag in het geel. Onderaan zie je per persoon de opgetelde tijd tot nu toe, de voorspelde eindtijd, het gemiddelde en hoe vaak iemand de snelste was. Met jaarchips zie je ook de kalenders van eerdere jaren.",
+  "In december staat Advent in het menu, met een kerstmuts. Op de adventpagina sneeuwt het een beetje.",
+  "Met de bel op de adventpagina krijg je een melding als iemand een nieuwe adventtijd logt, los van de melding bij een nieuwe puzzel.",
+  "Loggen: een nieuw tabblad Advent om een dagtijd te loggen. Je tikt het vakje van de kalender aan (de vakjes die je al hebt, zijn afgevinkt), vult minuten en seconden in en de datum waarop je hem gelegd hebt. De doos staat al goed, en je kunt ook dagen van eerdere jaren invoeren. Wie alle 24 dagen heeft, krijgt de hele kalender er vanzelf bij als puzzel, met de som als tijd.",
+  "Nieuwe badge: Advent 2026, voor wie alle 24 dagen van de adventskalender logt."
+ ]},
  {"version": "2.1.1",
   "date": "2026-11-27",
   "changes": [

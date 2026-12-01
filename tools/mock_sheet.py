@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Local stand-in for apps-script/Puzzullu.gs, for testing /loggen/ without the real Sheet:
-the same actions (addLog, addExemplaar, removeExemplaar, setMissing, setVideoUrl, setRating, addNkTijden),
+the same actions (addLog, addExemplaar, removeExemplaar, setMissing, setVideoUrl, setRating, addNkTijden, addAdventTijd),
 written to testdata/*.csv. Started by MOCK=1 python3 tools/dev.py (port 8099, secret "test").
 """
 import csv, http.server, json, os, re, unicodedata
@@ -85,6 +85,40 @@ def act(b):
                    "voorronde, finale": n["ronde"], "afbeelding_id": n["afbeelding_id"], "stukjes": str(n["stukjes"] or "")}
             d.append([row.get(c, "") for c in low]); have.add(k); added += 1
         save("nk", h, d); return {"ok": True, "added": added}
+    if a == "addAdventTijd":
+        kop = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op"]
+        if not os.path.exists(os.path.join(T, "advent.csv")):
+            save("advent", kop, [])
+        h, d = rows("advent")
+        _, exs = rows("exemplaren")
+        box = next((r for r in exs if r[0] == b["exemplaar_id"]), None)
+        if not box or not box[1].startswith("kerst-advent-kalender"):
+            return {"error": "this box is not an advent calendar"}
+        kal = {r[0] for r in exs if r[1] == box[1]}
+        wie = b["makers"][0]
+        eigen = [r for r in d if r[1] in kal and r[3].lower() == wie.lower()]
+        if any(int(r[2]) == b["dag"] for r in eigen):
+            return {"error": f"dag {b['dag']} van {wie} staat er al"}
+        nr = max([int(r[0][1:]) for r in d if r and r[0].startswith("A")], default=0) + 1
+        y, m, dd = map(int, b["datum"].split("-"))
+        d.append([f"A{nr:04d}", b["exemplaar_id"], str(b["dag"]), wie, b["tijd"], dmy(date(y, m, dd)),
+                  datetime.now().strftime("%d-%m-%Y %H:%M")])
+        save("advent", h, d)
+        res = {"ok": True, "advent_id": f"A{nr:04d}"}
+        alle = eigen + [d[-1]]
+        if len({int(r[2]) for r in alle}) == 24:
+            hl, dl = rows("logs")
+            if not any(r[1] in kal and wie in [x.strip() for x in r[4].split(",")] for r in dl):
+                tot = sum(sum(int(x) * f for x, f in zip(r[4].split(":"), (3600, 60, 1))) for r in alle)
+                iso = lambda r: "-".join(reversed([x.zfill(2) for x in r[5].split("-")]))
+                last = max(alle, key=iso)
+                lnr = max(int(r[0][1:]) for r in dl if r and r[0].startswith("L")) + 1
+                t = f"{tot // 3600}:{tot // 60 % 60:02d}:{tot % 60:02d}"
+                row = dict(log_id=f"L{lnr:04d}", exemplaar_id=last[1], tijd=t, datum=last[5], makers=wie, compleet="ja",
+                           gefilmd="nee", video_url="", ingevoerd_op=datetime.now().strftime("%d-%m-%Y %H:%M"))
+                dl.append([row.get(c, "") for c in hl]); save("logs", hl, dl)
+                res.update(log_id=row["log_id"], totaal=t)
+        return res
     return {"error": "unknown action " + a}
 
 
