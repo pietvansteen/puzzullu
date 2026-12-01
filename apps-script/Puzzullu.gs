@@ -26,9 +26,11 @@
  *   addAdventTijd     exemplaar_id (a box of an advent calendar), dag 1..24, makers [one name], tijd "u:mm:ss",
  *                     datum "YYYY-MM-DD"  -> {ok, advent_id, log_id?, totaal?}
  *                     One day of the calendar (54 pieces) in the tab Advent, never twice the same day of the same person
- *                     on the same calendar. With a person's 24th day it also adds the whole calendar to Logs: solo, the
+ *                     in the same run (column poging, empty = 1) of the same calendar. It goes into that person's newest
+ *                     run; when that run has all 24 days, it starts the next run (poging + 1). With a person's 24th day it also adds the whole calendar to Logs: solo, the
  *                     sum of the 24 day times, on the box and the date of the last day done; not when that person already
- *                     has a log of that calendar. The tab Advent is made when it is missing.
+ *                     has a log of that calendar dated on or after the first day of this run (logged by hand).
+ *                     Answer also has poging (the run the day went into). The tab Advent is made when it is missing.
  * Answer: {"ok": true, ...} or {"error": "..."}
  *
  * Columns are found by their name in row 1, so the order of the columns in the Sheet does not matter.
@@ -216,7 +218,7 @@ function pzAddNkTijden(b) {
   return { ok: true, added: added };
 }
 
-const PZ_ADVENT_KOP = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op"];
+const PZ_ADVENT_KOP = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op", "poging"];
 
 function pzAddAdventTijd(b) {
   const ex = pzTab("Exemplaren");
@@ -240,30 +242,44 @@ function pzAddAdventTijd(b) {
   // the calendar is the picture of the box; the same person may use another box of the same calendar
   const kalender = box.afbeelding_id;
   const vanKalender = new Set(boxes.filter((r) => r.afbeelding_id === kalender).map((r) => r.exemplaar_id));
-  const eigen = pzRows(adv).filter((r) => r.advent_id && vanKalender.has(r.exemplaar_id)
+  const alleEigen = pzRows(adv).filter((r) => r.advent_id && vanKalender.has(r.exemplaar_id)
     && String(r.makers).trim().toLowerCase() === wie.toLowerCase());
+  // a second run through the same calendar is started by hand in the Sheet (poging 2); new days go into the newest run
+  const run = (r) => Number(r.poging) || 1;
+  let poging = alleEigen.reduce((n, r) => Math.max(n, run(r)), 1);
+  let eigen = alleEigen.filter((r) => run(r) === poging);
+  // the newest run is complete: this day starts the next one
+  if (new Set(eigen.map((r) => Number(r.dag))).size >= 24) { poging += 1; eigen = []; }
   if (eigen.some((r) => Number(r.dag) === dag)) throw new Error("dag " + dag + " van " + wie + " staat er al");
 
   const adventId = pzNextId(adv, "advent_id", "A");
   pzAppend(adv, "advent_id", {
     advent_id: adventId, exemplaar_id: box.exemplaar_id, dag: dag, makers: wie, tijd: "'" + b.tijd,
-    datum: pzDate(b.datum), ingevoerd_op: new Date(),
+    datum: pzDate(b.datum), ingevoerd_op: new Date(), poging: poging > 1 ? poging : "",
   }, { datum: "d-m-yyyy", ingevoerd_op: "d-m-yyyy hh:mm" });
   pzAddPersons(makers);
 
   // the 24th day: the whole calendar as a log, unless this person has one of this calendar already
   const alle = eigen.concat([{ exemplaar_id: box.exemplaar_id, dag: String(dag), tijd: b.tijd, datum: b.datum, nieuw: true }]);
   const dagen = new Set(alle.map((r) => Number(r.dag)));
-  if (dagen.size < 24) return { ok: true, advent_id: adventId };
+  if (dagen.size < 24) return { ok: true, advent_id: adventId, poging: poging };
   const sec = (t) => String(t).replace(/^'/, "").trim().split(":").reduce((n, x) => n * 60 + Number(x), 0);
   const totaal = alle.reduce((n, r) => n + sec(r.tijd), 0);
+  // dates: the Sheet gives Date objects or d-m-yyyy text, the new day comes as yyyy-mm-dd
+  const iso = (r) => {
+    if (r.nieuw) return r.datum;
+    if (r.datum instanceof Date) return Utilities.formatDate(r.datum, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    return (/^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(r.datum)) || []).slice(1).reverse()
+      .map((x, i) => (i ? x.padStart(2, "0") : x)).join("-");
+  };
+  // a log of this calendar by this person from this run already (logged by hand): no second one
+  const begin = alle.map(iso).filter(Boolean).sort()[0] || "";
   const logs = pzTab("Logs");
   const alGelogd = pzRows(logs).some((r) => vanKalender.has(r.exemplaar_id)
-    && pzNames(String(r.makers).split(",")).some((m) => m.toLowerCase() === wie.toLowerCase()));
-  if (alGelogd || !(totaal > 0)) return { ok: true, advent_id: adventId };
-  // the last day done: the latest date (the Sheet shows d-m-yyyy), the newest row on a tie
-  const iso = (r) => r.nieuw ? r.datum : (/^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(r.datum) || []).slice(1).reverse()
-    .map((x, i) => (i ? x.padStart(2, "0") : x)).join("-");
+    && pzNames(String(r.makers).split(",")).some((m) => m.toLowerCase() === wie.toLowerCase())
+    && iso(r) >= begin);
+  if (alGelogd || !(totaal > 0)) return { ok: true, advent_id: adventId, poging: poging };
+  // the last day done: the latest date, the newest row on a tie
   const laatste = alle.reduce((x, r) => (iso(r) >= iso(x) ? r : x));
   const u = Math.floor(totaal / 3600), m = Math.floor(totaal / 60) % 60, s = totaal % 60;
   const tijd = u + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
@@ -272,7 +288,7 @@ function pzAddAdventTijd(b) {
     log_id: logId, exemplaar_id: laatste.exemplaar_id, tijd: "'" + tijd, datum: pzDate(iso(laatste) || b.datum),
     makers: wie, compleet: "ja", gefilmd: "nee", video_url: "", ingevoerd_op: new Date(),
   }, { datum: "d-m-yyyy", ingevoerd_op: "d-m-yyyy hh:mm" });
-  return { ok: true, advent_id: adventId, log_id: logId, totaal: tijd };
+  return { ok: true, advent_id: adventId, poging: poging, log_id: logId, totaal: tijd };
 }
 
 // ---------------------------------------------------------------- helpers

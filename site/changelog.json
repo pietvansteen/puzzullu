@@ -1,4 +1,10 @@
 [
+ {"version": "2.2.2",
+  "date": "2026-12-01",
+  "changes": [
+  "De sneeuw op de adventstabel hangt nu over de rand in plaats van erop te liggen.",
+  "Je kunt een adventskalender nog een keer leggen: heb je alle 24 dagen, dan begint wat je daarna logt een nieuwe poging. De adventspagina laat de nieuwste poging zien, met een knopje voor de naam (1e, 2e …) om een eerdere te bekijken."
+  ]},
  {"version": "2.2.1",
   "date": "2026-12-01",
   "changes": [

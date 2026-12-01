@@ -232,11 +232,12 @@ def parse_new(tabs):
 
 def parse_advent(rows):
     """The Advent tab: one row per person per day of an advent calendar (24 days of 54 pieces), always solo.
-    Not in Logs, so the day times never count for records, badges or the prediction."""
+    Not in Logs, so the day times never count for records, badges or the prediction. Column poging (empty = 1)
+    numbers a person's runs through the same calendar; the site shows the newest."""
     if not rows:
         return []
     c = columns(rows[0], id=("advent_id",), ex=("exemplaar_id",), dag=("dag",), makers=("makers", "maker"),
-                tijd=("tijd",), datum=("datum",), ingevoerd=("ingevoerd_op",))
+                tijd=("tijd",), datum=("datum",), ingevoerd=("ingevoerd_op",), poging=("poging",))
     advent = []
     for r in rows[1:]:
         dag, wie = number(cell(r, c["dag"])), makers(cell(r, c["makers"]))
@@ -244,7 +245,7 @@ def parse_advent(rows):
             continue
         advent.append({"id": cell(r, c["id"]), "exemplaar": cell(r, c["ex"]), "dag": dag, "maker": wie[0],
                        "sec": seconds(cell(r, c["tijd"])), "datum": iso_date(cell(r, c["datum"])),
-                       "ingevoerd": iso_moment(cell(r, c["ingevoerd"]))})
+                       "ingevoerd": iso_moment(cell(r, c["ingevoerd"])), "poging": number(cell(r, c["poging"])) or 1})
     return sorted(advent, key=lambda a: a["id"])
 
 
@@ -546,8 +547,10 @@ def push_new_logs(data):
     global known
     ids = {k: {x["id"] for x in data.get(k) or []} for k in PUSH_LISTS}
     new = {k: sorted(ids[k] - known.get(k, set())) for k in PUSH_LISTS} if known is not None else {}
-    if known is not None and not known.get("advent") and len(new.get("advent", [])) > 30:
-        new["advent"] = []  # the first read of the Advent tab with old days in it: not news
+    if new.get("advent"):
+        # only days entered through the site are news; rows typed into the Sheet (history, an old run) have no ingevoerd
+        via_site = {x["id"] for x in data.get("advent") or [] if x.get("ingevoerd")}
+        new["advent"] = [i for i in new["advent"] if i in via_site]
     known = ids
     if not any(new.values()):
         return

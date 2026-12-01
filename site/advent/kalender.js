@@ -1,7 +1,9 @@
 /* Puzzullu — the advent calendars (window.PZA), shared by /advent/ and /loggen/. Needs shared.js first.
 
    An advent calendar is a picture whose id starts with kerst-advent-kalender (one per year: 24 days of 54 pieces,
-   1296 in all). data.json "advent" has one row per person per day: {id, exemplaar, dag, maker, sec, datum}.
+   1296 in all). data.json "advent" has one row per person per day: {id, exemplaar, dag, maker, sec, datum, poging}.
+   poging numbers a person's runs through the same calendar: J.rijen holds only each person's newest run (what the
+   table, Loggen and the fastest of the day use), J.oud the earlier runs (shown on request).
    The year of a row is the year of its box's picture. The whole calendar is an ordinary log (made by the Apps Script
    with a person's 24th day, or logged by hand before the site had day times). */
 (function () {
@@ -30,7 +32,7 @@
     const exJaar = {};
     const uit = new Map();
     const jaar = (j) => {
-      if (!uit.has(j)) uit.set(j, { jaar: j, afbs: [], dozen: [], rijen: [], logs: [] });
+      if (!uit.has(j)) uit.set(j, { jaar: j, afbs: [], dozen: [], rijen: [], oud: [], logs: [] });
       return uit.get(j);
     };
     for (const e of d.exemplaren) {
@@ -43,14 +45,22 @@
     }
     for (const r of d.advent || []) if (exJaar[r.exemplaar]) jaar(exJaar[r.exemplaar]).rijen.push(r);
     for (const l of d.logs) if (exJaar[l.exemplaar]) jaar(exJaar[l.exemplaar]).logs.push(l);
-    for (const J of uit.values()) J.rijen.sort((x, y) => nr(x) - nr(y));
+    for (const J of uit.values()) {
+      const nieuwste = new Map(); // person -> their newest run
+      for (const r of J.rijen) nieuwste.set(r.maker, Math.max(nieuwste.get(r.maker) || 1, r.poging || 1));
+      J.oud = J.rijen.filter((r) => (r.poging || 1) < nieuwste.get(r.maker)).sort((x, y) => nr(x) - nr(y));
+      J.rijen = J.rijen.filter((r) => (r.poging || 1) === nieuwste.get(r.maker)).sort((x, y) => nr(x) - nr(y));
+      J.pogingen = new Map([...nieuwste].filter(([, n]) => n > 1)); // only people with more than one run
+    }
     return { lijst: [...uit.values()].sort((x, y) => y.jaar - x.jaar), exJaar, afb };
   }
 
-  // everything about one year: per person their days, sum, prediction; per day the fastest
-  function jaarStand(J) {
+  // everything about one year: per person their days, sum, prediction; per day the fastest (of the newest runs).
+  // keuze: {name: poging} to show an earlier run of someone instead of their newest
+  function jaarStand(J, keuze = {}) {
     const per = new Map();
-    for (const r of J.rijen) {
+    const toon = J.rijen.filter((r) => !keuze[r.maker]).concat(J.oud.filter((r) => keuze[r.maker] === (r.poging || 1)));
+    for (const r of toon) {
       if (!per.has(r.maker)) per.set(r.maker, { naam: r.maker, dagen: new Map() });
       per.get(r.maker).dagen.set(r.dag, r);
     }
@@ -59,11 +69,14 @@
     const mensen = [...per.values()].map((p) => {
       const rijen = [...p.dagen.values()].filter((r) => r.sec != null);
       const som = rijen.reduce((n, r) => n + r.sec, 0);
-      const keerSnelst = rijen.filter((r) => J.rijen.filter((x) => x.dag === r.dag && x.sec != null).length > 1 && snelste.get(r.dag) === r.sec).length;
+      const nieuwste = (J.pogingen && J.pogingen.get(p.naam)) || 1;
+      const poging = keuze[p.naam] || nieuwste;
+      const oud = poging < nieuwste;
+      const keerSnelst = oud ? null : rijen.filter((r) => J.rijen.filter((x) => x.dag === r.dag && x.sec != null).length > 1 && snelste.get(r.dag) === r.sec).length;
       // the whole calendar logged as a time (before the site had day times, or made with the 24th day)
       const totaal = J.logs.filter((l) => l.makers.length === 1 && l.makers[0] === p.naam && l.sec != null)
         .sort((x, y) => (y.datum || "").localeCompare(x.datum || ""))[0] || null;
-      return { ...p, n: rijen.length, som, gem: rijen.length ? som / rijen.length : null, keerSnelst, totaal,
+      return { ...p, poging, nieuwste, oud, n: rijen.length, som, gem: rijen.length ? som / rijen.length : null, keerSnelst, totaal,
         voorspel: voorspel(rijen), klaar: p.dagen.size >= DAGEN };
     }).sort((x, y) => y.n - x.n || x.som - y.som || opNaam(x.naam, y.naam));
     return { mensen, snelste };

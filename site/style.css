@@ -733,6 +733,11 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 .advent-tabel tfoot tr.som td, .advent-tabel tfoot tr.som th { border-top: 2px solid var(--line); }
 .advent-tabel tfoot small { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); }
 .advent-tabel a.mens { color: var(--ink); }
+.poging-knop { display: inline-block; margin-right: 5px; padding: 0 5px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: 500 .66rem/1.5 var(--f-body); vertical-align: 2px; cursor: pointer; white-space: nowrap; }
+.poging-knop:hover, .poging-knop:focus-visible { color: var(--ink); border-color: var(--muted); }
+.poging-knop.oud { color: var(--accent); border-color: var(--accent); }
+.advent-tabel td.oud { color: var(--muted); font-style: italic; background: rgba(255, 255, 255, .03); }
+.advent-tabel th.oud a.mens { color: var(--muted); }
 .dag-knop { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .dag-knop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 560px) {
@@ -777,12 +782,13 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 @keyframes pz-sneeuw { to { transform: translate(var(--zij), 105vh); } }
 .advent ~ footer, .advent, body:has(.advent) .top { position: relative; z-index: 1; }
 .besneeuwd { position: relative; width: fit-content; max-width: 100%; margin-top: 18px; }
+/* snow draped over the top edge of the table, like on the kraslot */
 .besneeuwd::before {
-  content: ""; position: absolute; z-index: 2; top: -9px; left: -3px; right: -3px; height: 16px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 14V5c4-4 9-4 12 0s8 5 12 1 9-5 13 0 9 4 12 0 8-4 11 0v8z' fill='%23f4f8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 60px 16px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); pointer-events: none;
+  content: ""; position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 13px; border-radius: 12px 12px 0 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 0h60v5c-3 4-8 4-11 1s-8-3-12 1-9 4-13 0-8-4-12 0-9 3-12-1V0z' fill='%23f4f8ff'/%3E%3C/svg%3E") round 0 0 / 60px 13px; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .18));
 }
 .besneeuwd .advent-scroll { margin-top: 0; }
-.besneeuwd .advent-tabel thead th { padding-top: 13px; }
+.besneeuwd .advent-tabel thead th { padding-top: 16px; }
 /* few people: wider columns, but not so wide that the times drift apart */
 .besneeuwd.ruim { width: min(100%, calc(6.5rem + var(--n) * 6.5rem)); }
 .besneeuwd.ruim .advent-scroll, .besneeuwd.ruim .advent-tabel { width: 100%; }

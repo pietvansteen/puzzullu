@@ -19,6 +19,7 @@
   };
 
   let D = null, K = null, J = null, stand = null;
+  let keuze = {}; // name -> the earlier run shown in their column (default: the newest)
   const ditJaar = new Date().getFullYear();
 
   // ---------------------------------------------------------------- the table
@@ -52,7 +53,7 @@
   }
 
   function tekenTabel() {
-    stand = A.jaarStand(J);
+    stand = A.jaarStand(J, keuze);
     const mensen = stand.mensen;
     const vandaag = J.jaar === ditJaar ? A.vandaagDag() : 0;
     // after the 24th the last row stays tappable (for the golden lot) until the end of December
@@ -65,41 +66,56 @@
       $("advent-uitleg").textContent = "";
       return;
     }
-    const kop = `<thead><tr><th class="dag" scope="col">Dag</th>${mensen.map((m) => `<th scope="col">${mens(m.naam)}</th>`).join("")}</tr></thead>`;
+    // someone with more than one run through this calendar: a small button under the name switches between the runs
+    const pogingKnop = (m) => (m.nieuwste > 1
+      ? `<button type="button" class="poging-knop${m.oud ? " oud" : ""}" data-naam="${esc(m.naam)}" title="${m.poging}e poging van ${m.nieuwste}, tik om te wisselen" aria-label="${m.poging}e poging van ${m.nieuwste}, wissel van poging">${m.poging}e ⇄</button>` : "");
+    const kop = `<thead><tr><th class="dag" scope="col">Dag</th>${mensen.map((m) => `<th scope="col" class="${m.oud ? "oud" : ""}">${pogingKnop(m)}${mens(m.naam)}</th>`).join("")}</tr></thead>`;
     const rijen = [];
     for (let dag = 1; dag <= A.DAGEN; dag++) {
       const veel = J.rijen.filter((r) => r.dag === dag && r.sec != null).length > 1;
       const cellen = mensen.map((m) => {
         const r = m.dagen.get(dag);
-        if (!r) return '<td class="leeg">·</td>';
-        const snel = veel && r.sec != null && stand.snelste.get(dag) === r.sec;
-        return `<td class="${snel ? "snelst" : ""}" title="${esc(m.naam)}, dag ${dag}${r.datum ? `, gelegd op ${A.kortDatum(r.datum)}` : ""}">${r.sec == null ? "?" : A.kort(r.sec)}</td>`;
+        if (!r) return `<td class="leeg${m.oud ? " oud" : ""}">·</td>`;
+        const snel = !m.oud && veel && r.sec != null && stand.snelste.get(dag) === r.sec;
+        return `<td class="${snel ? "snelst" : m.oud ? "oud" : ""}" title="${esc(m.naam)}, dag ${dag}${r.datum ? `, gelegd op ${A.kortDatum(r.datum)}` : ""}">${r.sec == null ? "?" : A.kort(r.sec)}</td>`;
       }).join("");
       const label = `${dag} <small>dec</small>${krasTeken(dag, dag === lotDag)}`;
       rijen.push(`<tr class="${dag === vandaag ? "vandaag" : ""}"><th class="dag" scope="row">${dag === lotDag ? `<button type="button" class="dag-knop" id="kras-knop">${label}</button>` : label}</th>${cellen}</tr>`);
     }
-    const rij = (naam, f, klas = "") => `<tr class="${klas}"><th class="dag" scope="row">${naam}</th>${mensen.map((m) => `<td>${f(m)}</td>`).join("")}</tr>`;
+    const rij = (naam, f, klas = "") => `<tr class="${klas}"><th class="dag" scope="row">${naam}</th>${mensen.map((m) => `<td class="${m.oud ? "oud" : ""}">${f(m)}</td>`).join("")}</tr>`;
     const bezig = mensen.some((m) => !m.klaar); // the prediction only for people who have days left
     const voet = `<tfoot>`
       + rij("Som", (m) => `${A.kort(m.som) || "–"}<small>${m.n} ${m.n === 1 ? "dag" : "dagen"}</small>`, "som")
       + (bezig ? rij("Eind ≈", (m) => (m.klaar ? "" : m.voorspel ? `<span class="muted">${tijd(m.voorspel)}</span>` : "–")) : "")
       + rij("Gem.", (m) => (m.gem != null ? A.kort(Math.round(m.gem)) : "–"))
-      + rij("Snelst", (m) => `${m.keerSnelst}×`)
+      + rij("Snelst", (m) => (m.keerSnelst == null ? "–" : `${m.keerSnelst}×`))
       + "</tfoot>";
     $("advent-wrap").innerHTML = `<div class="besneeuwd${mensen.length <= 4 ? " ruim" : ""}" style="--n: ${mensen.length}"><div class="tabel-wrap advent-scroll"><table class="tabel advent-tabel">${kop}<tbody>${rijen.join("")}</tbody>${voet}</table></div></div>`
       + (totalen.length ? `<p class="muted klein">Alleen als geheel gelogd: ${totalen.map((l) => `${esc(l.makers[0])} ${tijd(l.sec)}`).join(", ")}.</p>` : "");
     $("advent-uitleg").textContent = "Geel = snelste van de dag. Som: de dagtijden opgeteld."
       + (bezig ? " Eind ≈: de som plus een schatting voor de dagen die nog komen, uit je eigen dagtijden (de nieuwste tellen zwaarder)." : "")
       + " Tijden log je bij Loggen, tab Advent.";
+    if (mensen.some((m) => m.nieuwste > 1)) $("advent-uitleg").textContent += " Wie de kalender vaker heeft gelegd, heeft een knopje voor de naam (1e, 2e …) om een eerdere poging te bekijken; de snelste van de dag telt alleen de nieuwste pogingen.";
     const knop = $("kras-knop");
     if (knop) knop.addEventListener("click", () => kraslot(lotDag));
   }
 
   function kiesJaar(j) {
     J = K.lijst.find((x) => x.jaar === j) || K.lijst[0];
+    keuze = {};
     tekenJaren();
     tekenTabel();
   }
+
+  // switch someone's column to their previous run, and from the first back to the newest
+  $("advent-wrap").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".poging-knop");
+    if (!b) return;
+    const m = stand.mensen.find((x) => x.naam === b.dataset.naam);
+    const vorige = m.poging - 1;
+    if (vorige >= 1) keuze[m.naam] = vorige; else delete keuze[m.naam];
+    tekenTabel();
+  });
 
   $("jaren").addEventListener("click", (ev) => {
     const b = ev.target.closest(".chip[data-jaar]");

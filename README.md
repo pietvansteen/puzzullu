@@ -83,7 +83,7 @@ Met de Apps Script voegt de sync ook nieuwe puzzels van de JvH-site toe aan het 
 
 ## Advent
 
-`/advent/` laat per jaar de dagtijden van de adventskalender zien (24 dagen van 54 stukjes): per dag ieders tijd naast elkaar, de snelste gemarkeerd, en per persoon de lopende som, de voorspelde eindtijd, het gemiddelde en hoe vaak iemand de snelste was. De dagtijden staan in het tabblad `Advent` van de Sheet (kolommen `advent_id`, `exemplaar_id`, `dag`, `makers`, `tijd`, `datum`, `ingevoerd_op`), niet in `Logs`, zodat ze niet meetellen voor records, badges en statistieken. In december staat Advent in het menu.
+`/advent/` laat per jaar de dagtijden van de adventskalender zien (24 dagen van 54 stukjes): per dag ieders tijd naast elkaar, de snelste gemarkeerd, en per persoon de lopende som, de voorspelde eindtijd, het gemiddelde en hoe vaak iemand de snelste was. De dagtijden staan in het tabblad `Advent` van de Sheet (kolommen `advent_id`, `exemplaar_id`, `dag`, `makers`, `tijd`, `datum`, `ingevoerd_op`, `poging`), niet in `Logs`, zodat ze niet meetellen voor records, badges en statistieken. `poging` (leeg = 1) telt hoe vaak iemand dezelfde kalender legt. Heeft iemand alle 24 dagen, dan begint de volgende dag die je bij Loggen invoert vanzelf een nieuwe poging (2, 3, …). De tabel laat de nieuwste poging zien, met een knopje (1e, 2e …) voor de naam om een eerdere te bekijken. Na de 24e dag van een poging komt die als log bij de puzzels, behalve als er al een log van die kalender is van op of na de eerste dag van die poging. Alleen rijen die via de site zijn ingevoerd (met `ingevoerd_op`) geven een pushmelding. In december staat Advent in het menu.
 
 ## Meldingen
 

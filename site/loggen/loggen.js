@@ -386,7 +386,13 @@
     const wie = namenKiezer("adv-wie", "adv-nieuw", "adv-nieuw-knop", () => kiesWie(), {
       enkel: true, eerst: () => new Set(J ? [...J.rijen.map((r) => r.maker), ...J.dozen.flatMap((e) => e.eigenaren)] : []) });
     const ik = () => wie.gekozen()[0] || "";
-    const mijnDagen = () => new Set(J ? J.rijen.filter((r) => r.maker === ik()).map((r) => r.dag) : []);
+    // the days of this person's newest run; when that run has all 24, the next day starts a new run (no days yet)
+    const runDagen = () => new Set(J ? J.rijen.filter((r) => r.maker === ik()).map((r) => r.dag) : []);
+    const nieuweRun = () => runDagen().size >= A.DAGEN;
+    const mijnDagen = () => (nieuweRun() ? new Set() : runDagen());
+    const pogingNu = () => (J && J.pogingen && J.pogingen.get(ik())) || 1;
+    // a log of this calendar by this person but no day times yet: they are doing it again now
+    const alGelogd = () => !!J && !J.rijen.some((r) => r.maker === ik()) && J.logs.some((l) => l.makers.includes(ik()));
 
     function teken() {
       K = A.jaren(D);
@@ -419,6 +425,9 @@
     let gekozenDag = 1;
     function tekenDagen() {
       const klaar = mijnDagen();
+      const nieuw = ik() && nieuweRun();
+      $("adv-poging").hidden = !nieuw;
+      if (nieuw) $("adv-poging").textContent = `${ik()} heeft alle 24 dagen van deze kalender al. Wat je nu logt is de ${pogingNu() + 1}e poging; op de adventspagina zie je dan de tijden van die nieuwe poging.`;
       $("adv-dag").innerHTML = Array.from({ length: A.DAGEN }, (_, i) => i + 1).map((d) =>
         `<button type="button" class="adv-vakje${klaar.has(d) ? " klaar" : ""}" data-dag="${d}" aria-pressed="${d === gekozenDag}"`
         + ` title="${d} december${klaar.has(d) ? ", al gelogd" : ""}"${klaar.has(d) ? " disabled" : ""}>${d}</button>`).join("");
@@ -435,7 +444,9 @@
     function zetDatum() {
       if (datumZelf || !J) return;
       const dag = gekozenDag;
-      $("adv-datum").value = J.jaar === ditJaar ? vandaag() : `${J.jaar}-12-${String(dag).padStart(2, "0")}`;
+      // a past year: that day in December, unless this is a new run (or a redo after a log by hand): then today
+      const opnieuw = ik() && (nieuweRun() || alGelogd());
+      $("adv-datum").value = J.jaar === ditJaar || opnieuw ? vandaag() : `${J.jaar}-12-${String(dag).padStart(2, "0")}`;
       $("adv-datum-hint").textContent = `(de dag dat het vakje van ${dag} december gelegd is)`;
     }
     $("adv-datum").addEventListener("input", () => { datumZelf = true; });
@@ -479,7 +490,7 @@
         }
         const nu2 = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
         const sec = nu * 3600 + nm * 60 + ns;
-        (D.advent = D.advent || []).push({ id: r.advent_id, exemplaar: doos.id, dag, maker: naam, sec, datum: d, ingevoerd: nu2 });
+        (D.advent = D.advent || []).push({ id: r.advent_id, exemplaar: doos.id, dag, maker: naam, sec, datum: d, ingevoerd: nu2, poging: r.poging || 1 });
         if (r.log_id) {
           const tot = String(r.totaal || "").split(":").reduce((n, x) => n * 60 + Number(x), 0) || null;
           D.logs.push({ id: r.log_id, exemplaar: doos.id, sec: tot, datum: d, makers: [naam], missend: 0, gefilmd: false, video: "", ingevoerd: nu2 });
@@ -510,9 +521,10 @@
         regels.push(plek === 1 ? `<p>🥇 Snelste van de dag (van ${zelfde.length})!</p>`
           : `<p>${plek}e van ${zelfde.length} op ${dag} december. Snelste: ${esc(zelfde[0].maker)} in ${A.kort(zelfde[0].sec)}.</p>`);
       } else regels.push(`<p>De eerste tijd op ${dag} december.</p>`);
-      if (m) regels.push(`<p>Na ${m.n} ${m.n === 1 ? "dag" : "dagen"}: ${A.kort(m.som)}${m.n < A.DAGEN && m.voorspel ? `, eindtijd ongeveer ${tijd(m.voorspel)}` : ""}.</p>`);
+      if (r.poging > 1 && m && m.n === 1) regels.push(`<p>Dit is de eerste dag van je ${r.poging}e poging van deze kalender.</p>`);
+      if (m) regels.push(`<p>Na ${m.n} ${m.n === 1 ? "dag" : "dagen"}${r.poging > 1 ? ` (${r.poging}e poging)` : ""}: ${A.kort(m.som)}${m.n < A.DAGEN && m.voorspel ? `, eindtijd ongeveer ${tijd(m.voorspel)}` : ""}.</p>`);
       if (r.log_id) regels.push(`<p>🎉 Alle 24 dagen! De hele kalender staat nu bij de puzzels, in <b>${esc(r.totaal || "")}</b>.</p>`);
-      else if (m && m.klaar) regels.push("<p>🎉 Alle 24 dagen! Er stond al een tijd van de hele kalender, dus er komt er geen bij.</p>");
+      else if (m && m.klaar) regels.push("<p>🎉 Alle 24 dagen! Er stond al een tijd van deze poging bij de puzzels, dus er komt er geen bij.</p>");
       regels.push('<p class="muted">De site is over een halve minuut bijgewerkt.</p>');
       $("feest-tekst").innerHTML = regels.join("");
       $("feest").showModal();

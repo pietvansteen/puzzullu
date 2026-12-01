@@ -86,7 +86,7 @@ def act(b):
             d.append([row.get(c, "") for c in low]); have.add(k); added += 1
         save("nk", h, d); return {"ok": True, "added": added}
     if a == "addAdventTijd":
-        kop = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op"]
+        kop = ["advent_id", "exemplaar_id", "dag", "makers", "tijd", "datum", "ingevoerd_op", "poging"]
         if not os.path.exists(os.path.join(T, "advent.csv")):
             save("advent", kop, [])
         h, d = rows("advent")
@@ -96,19 +96,31 @@ def act(b):
             return {"error": "this box is not an advent calendar"}
         kal = {r[0] for r in exs if r[1] == box[1]}
         wie = b["makers"][0]
-        eigen = [r for r in d if r[1] in kal and r[3].lower() == wie.lower()]
+        ip = h.index("poging") if "poging" in h else None
+        run = lambda r: int(r[ip]) if ip is not None and ip < len(r) and r[ip].strip() else 1
+        alle_eigen = [r for r in d if r[1] in kal and r[3].lower() == wie.lower()]
+        poging = max([run(r) for r in alle_eigen], default=1)
+        eigen = [r for r in alle_eigen if run(r) == poging]
+        if len({int(r[2]) for r in eigen}) >= 24:  # the newest run is complete: start the next one
+            poging, eigen = poging + 1, []
         if any(int(r[2]) == b["dag"] for r in eigen):
             return {"error": f"dag {b['dag']} van {wie} staat er al"}
         nr = max([int(r[0][1:]) for r in d if r and r[0].startswith("A")], default=0) + 1
         y, m, dd = map(int, b["datum"].split("-"))
-        d.append([f"A{nr:04d}", b["exemplaar_id"], str(b["dag"]), wie, b["tijd"], dmy(date(y, m, dd)),
-                  datetime.now().strftime("%d-%m-%Y %H:%M")])
+        rij = dict(advent_id=f"A{nr:04d}", exemplaar_id=b["exemplaar_id"], dag=str(b["dag"]), makers=wie, tijd=b["tijd"],
+                   datum=dmy(date(y, m, dd)), ingevoerd_op=datetime.now().strftime("%d-%m-%Y %H:%M"),
+                   poging=str(poging) if poging > 1 else "")
+        d.append([rij.get(c, "") for c in h])
         save("advent", h, d)
-        res = {"ok": True, "advent_id": f"A{nr:04d}"}
+        res = {"ok": True, "advent_id": f"A{nr:04d}", "poging": poging}
         alle = eigen + [d[-1]]
         if len({int(r[2]) for r in alle}) == 24:
             hl, dl = rows("logs")
-            if not any(r[1] in kal and wie in [x.strip() for x in r[4].split(",")] for r in dl):
+            iso = lambda r: "-".join(reversed([x.zfill(2) for x in r[5].split("-")]))
+            begin = min(iso(r) for r in alle)
+            iso_log = lambda r: "-".join(reversed([x.zfill(2) for x in r[3].split("-")]))
+            # a log of this calendar by this person from this run already (dated on or after its first day): none
+            if not any(r[1] in kal and wie in [x.strip() for x in r[4].split(",")] and iso_log(r) >= begin for r in dl):
                 tot = sum(sum(int(x) * f for x, f in zip(r[4].split(":"), (3600, 60, 1))) for r in alle)
                 iso = lambda r: "-".join(reversed([x.zfill(2) for x in r[5].split("-")]))
                 last = max(alle, key=iso)

@@ -70,7 +70,8 @@ async function berichten() {
       const l = lijsten[soort];
       if (!wil.includes(soort) || !l.length) continue;
       const vorig = await gezien(soort);
-      nieuw[soort] = vorig ? l.filter((x) => nr(x) > vorig) : [];
+      // advent rows typed into the Sheet (history, an old run) have no "ingevoerd" and are not news
+      nieuw[soort] = vorig ? l.filter((x) => nr(x) > vorig && (soort === "logs" || x.ingevoerd)) : [];
       await gezien(soort, nr(l[0]));
     }
     if (nieuw.advent && nieuw.advent.length) uit.push(adventBericht(d, nieuw.advent, lijsten.advent));
