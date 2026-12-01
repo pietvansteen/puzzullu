@@ -789,9 +789,11 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 @media (min-width: 561px) { .besneeuwd.ruim .advent-tabel { font-size: 1rem; } }
 .besneeuwd.ruim .advent-tabel th.dag { width: 1%; }
 .kras { position: relative; }
+.kras { padding-top: 20px; }
+/* snow draped over the top edge: flat on top, following the rounded corners, little drips below */
 .kras::before {
-  content: ""; position: absolute; top: -8px; left: 10px; right: 10px; height: 15px; z-index: 1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 14V5c4-4 9-4 12 0s8 5 12 1 9-5 13 0 9 4 12 0 8-4 11 0v8z' fill='%23f4f8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 60px 15px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .2));
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 13px; z-index: 1; border-radius: 14px 14px 0 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 0h60v5c-3 4-8 4-11 1s-8-3-12 1-9 4-13 0-8-4-12 0-9 3-12-1V0z' fill='%23f4f8ff'/%3E%3C/svg%3E") round 0 0 / 60px 13px; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .18));
 }
 
 /* the kraslot signs in the table */

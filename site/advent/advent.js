@@ -319,6 +319,7 @@
       gekrast[sleutel] = uitslag;
       opslag.set(LOT_KEY, JSON.stringify(gekrast));
       if (goud) confetti(140);
+      else if (uitslag === "w") confetti(70);
       tekenTabel();
     }, goud);
   }
@@ -387,11 +388,11 @@
     c.onpointerup = () => { vorig = null; if (open() > KRAS_GENOEG) einde(); };
   }
 
-  // Christmas confetti: little stars and snowflakes in gold, red, green and white
+  // Christmas confetti: stars, snowflakes, trees and presents in gold, red, green and white (a prize, and more for the golden lot)
   function confetti(n) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) n = Math.min(n, 20);
     const box = $("confetti");
-    const tekens = ["★", "✦", "❄", "✶", "❅"], kleuren = ["#ffc845", "#e53935", "#2e9e5b", "#ffffff", "#f2c230"];
+    const tekens = ["★", "✦", "❄", "✶", "❅", "🎄", "★", "❄", "🎁", "✦"], kleuren = ["#ffc845", "#e53935", "#2e9e5b", "#ffffff", "#f2c230"];
     let html = "";
     for (let i = 0; i < n; i++) {
       html += `<span style="left:${Math.random() * 100}%;color:${kleuren[i % kleuren.length]};font-size:${10 + Math.random() * 16}px;`
