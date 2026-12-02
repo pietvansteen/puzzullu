@@ -34,7 +34,7 @@
   // the lots this device scratched open: "jaar|dag|naam" (or "jaar|goud|naam") -> "w" won, "n" no prize, "g" golden
   const gekrastLijst = () => { try { return JSON.parse(opslag.get(LOT_KEY) || "{}") || {}; } catch (e) { return {}; } };
 
-  // a quiet sign next to today's date only (the lot's day): 🎟 once this device's person scratched it (gold-tinted
+  // a quiet sign on the corner of today's date only (the lot's day): 🎟 once this device's person scratched it (gold-tinted
   // when it won), or a little twinkling ✦ while it is still waiting; earlier days show nothing
   function krasTeken(dag, isLotDag) {
     if (J.jaar !== ditJaar || !isLotDag) return "";
@@ -49,7 +49,7 @@
       const wacht = m && m.klaar ? !gouden : A.vandaagDag() ? !v : false;
       if (wacht) teken += `<span class="kras-hint${m && m.klaar ? " goud" : ""}" aria-hidden="true">✦</span>`;
     }
-    return teken;
+    return teken ? `<span class="kras-hoek">${teken}</span>` : ""; // a small badge on the date's corner, no extra room
   }
 
   function tekenTabel() {

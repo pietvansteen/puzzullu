@@ -803,9 +803,12 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 }
 
 /* the kraslot signs in the table */
-.kras-teken { margin-left: 4px; font-size: .72rem; opacity: .5; filter: grayscale(1); }
+.dag-knop { position: relative; }
+/* the lot's sign hangs on the top right corner of today's date, like a badge on an app icon: no extra width or height */
+.kras-hoek { position: absolute; top: -.65em; right: -1.2em; display: flex; gap: 1px; line-height: 1; pointer-events: none; }
+.kras-teken { font-size: .85rem; opacity: .7; filter: grayscale(1); }
 .kras-teken.gewonnen { opacity: .95; filter: none; }
-.kras-hint { display: inline-block; margin-left: 4px; color: var(--accent); font-size: .7rem; animation: pz-twinkel 2.6s ease-in-out infinite; }
+.kras-hint { display: inline-block; color: var(--accent); font-size: .9rem; animation: pz-twinkel 2.6s ease-in-out infinite; }
 .kras-hint.goud { font-size: .85rem; text-shadow: 0 0 6px rgba(255, 200, 69, .8); }
 @keyframes pz-twinkel { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15) rotate(20deg); } }
 @media (prefers-reduced-motion: reduce) { .kras-hint { animation: none; opacity: .8; } }
