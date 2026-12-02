@@ -391,8 +391,6 @@
     const nieuweRun = () => runDagen().size >= A.DAGEN;
     const mijnDagen = () => (nieuweRun() ? new Set() : runDagen());
     const pogingNu = () => (J && J.pogingen && J.pogingen.get(ik())) || 1;
-    // a log of this calendar by this person but no day times yet: they are doing it again now
-    const alGelogd = () => !!J && !J.rijen.some((r) => r.maker === ik()) && J.logs.some((l) => l.makers.includes(ik()));
 
     function teken() {
       K = A.jaren(D);
@@ -440,14 +438,11 @@
       zetDatum();
     });
 
-    // the date: today for this year's calendar, else that day in December of its year (you can change it)
+    // the date: always today, also for a calendar of a past year (you can change it)
     function zetDatum() {
       if (datumZelf || !J) return;
-      const dag = gekozenDag;
-      // a past year: that day in December, unless this is a new run (or a redo after a log by hand): then today
-      const opnieuw = ik() && (nieuweRun() || alGelogd());
-      $("adv-datum").value = J.jaar === ditJaar || opnieuw ? vandaag() : `${J.jaar}-12-${String(dag).padStart(2, "0")}`;
-      $("adv-datum-hint").textContent = `(de dag dat het vakje van ${dag} december gelegd is)`;
+      $("adv-datum").value = vandaag();
+      $("adv-datum-hint").textContent = `(de dag dat het vakje van ${gekozenDag} december gelegd is)`;
     }
     $("adv-datum").addEventListener("input", () => { datumZelf = true; });
     $("adv-jaren").addEventListener("click", (ev) => {

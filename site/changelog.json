@@ -1,4 +1,9 @@
 [
+ {"version": "2.2.5",
+  "date": "2026-12-02",
+  "changes": [
+  "Advent loggen: de datum staat nu altijd op vandaag, ook als je een tijd van een kalender van een eerder jaar invoert."
+  ]},
  {"version": "2.2.4",
   "date": "2026-12-02",
   "changes": [
