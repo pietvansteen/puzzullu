@@ -272,12 +272,14 @@ function pzAddAdventTijd(b) {
     return (/^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(r.datum)) || []).slice(1).reverse()
       .map((x, i) => (i ? x.padStart(2, "0") : x)).join("-");
   };
-  // a log of this calendar by this person from this run already (logged by hand): no second one
+  // a log of this calendar by this person already (logged by hand): no second one. The first run counts any log of the
+  // calendar (day times are often entered afterwards, dated the day they are entered, for a total logged back then);
+  // a later run only one dated on or after the run's first day
   const begin = alle.map(iso).filter(Boolean).sort()[0] || "";
   const logs = pzTab("Logs");
   const alGelogd = pzRows(logs).some((r) => vanKalender.has(r.exemplaar_id)
     && pzNames(String(r.makers).split(",")).some((m) => m.toLowerCase() === wie.toLowerCase())
-    && iso(r) >= begin);
+    && (poging <= 1 || iso(r) >= begin));
   if (alGelogd || !(totaal > 0)) return { ok: true, advent_id: adventId, poging: poging };
   // the last day done: the latest date, the newest row on a tie
   const laatste = alle.reduce((x, r) => (iso(r) >= iso(x) ? r : x));
