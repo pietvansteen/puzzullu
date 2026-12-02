@@ -1,4 +1,9 @@
 [
+ {"version": "2.2.3",
+  "date": "2026-12-02",
+  "changes": [
+  "Adventspagina: de namen staan nu op volgorde van de snelste gemiddelde dagtijd, in plaats van op het aantal gelegde dagen."
+  ]},
  {"version": "2.2.2",
   "date": "2026-12-01",
   "changes": [

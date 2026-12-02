@@ -2,7 +2,7 @@
    each day marked, and per person the running sum, the predicted end time, the average and how often they were
    fastest. The bell turns on push messages for new advent times on this device.
    Not in the menu or the explanation: today's date in the table opens the Puzzullu Kraslot (one a day per person,
-   8 prize days per person per year from a fixed seed; with all 24 days a golden lot with the Advent badge). */
+   8 prize days per person per year from a fixed seed, the texts dealt for the whole group; with all 24 days a golden lot with the Advent badge). */
 (function () {
   "use strict";
 
@@ -34,10 +34,10 @@
   // the lots this device scratched open: "jaar|dag|naam" (or "jaar|goud|naam") -> "w" won, "n" no prize, "g" golden
   const gekrastLijst = () => { try { return JSON.parse(opslag.get(LOT_KEY) || "{}") || {}; } catch (e) { return {}; } };
 
-  // a quiet sign next to the date: 🎟 when this device's person scratched that day's lot (gold-tinted when it won),
-  // and a little twinkling ✦ on today's date while its lot is still waiting
+  // a quiet sign next to today's date only (the lot's day): 🎟 once this device's person scratched it (gold-tinted
+  // when it won), or a little twinkling ✦ while it is still waiting; earlier days show nothing
   function krasTeken(dag, isLotDag) {
-    if (J.jaar !== ditJaar) return "";
+    if (J.jaar !== ditJaar || !isLotDag) return "";
     const ik = (opslag.get(IK_KEY) || "").toLowerCase();
     const gekrast = gekrastLijst();
     const v = ik && gekrast[`${J.jaar}|${dag}|${ik}`];
@@ -204,6 +204,22 @@
     "Een logeerpartij op het kasteel van Baron van Tast",
     "Een kerstkaart, persoonlijk bezorgd door de Kerstman",
     "Rebecca deelt haar kerstkoekjes met je",
+    "Een potje tennis tegen Jan, die op zijn 85e nog elke week speelde",
+    "Een punt van de verjaardagstaart: Hoera, Jan 90 jaar!",
+    "Jans allereerste puzzel: Popeye, 16 stukjes. Recordtijd gegarandeerd.",
+    "Een puzzel van 3,75 meter, eettafel niet inbegrepen",
+    "Een applaus van de handjes uit de puzzel",
+    "De oogjes uit de puzzel houden vandaag een oogje in het zeil bij je doos",
+    "De Taxman geeft je dit jaar belasting terug",
+    "Een politie-escorte met zwaailicht naar de puzzeltafel",
+    "De kat en de muis sluiten vrede, speciaal voor jou",
+    "De schoonvader verklapt zijn geheime truc voor de randjes",
+    "Sinterklaas laat een chocoladeletter P van Puzzullu achter",
+    "Super Slak brengt je prijs, en hij is er nu al!",
+    "De boef geeft een gestolen stukje terug, speciaal voor jou",
+    "Het spookje jaagt de anderen weg, zodat jij in alle rust kunt puzzelen",
+    "De cowboy vangt met zijn lasso elk stukje dat van tafel valt",
+    "Een ritje in de arrenslee van de Kerstman",
   ];
   const AFTEL = 5; // the index of "Nog x dagen, jij kunt dit!"
   const HELAAS = [
@@ -217,7 +233,7 @@
     "De boef is er met je prijs vandoor. De agenten zoeken nog.",
     "De muis heeft je prijs opgepeuzeld voordat de kat hem kon pakken.",
     "Super Slak is onderweg met je prijs. Volgend jaar is hij er.",
-    "Je schoonvader heeft je prijs per ongeluk bij het oud papier gezet.",
+    "De schoonvader heeft je prijs per ongeluk bij het oud papier gezet.",
     "De krab heeft je lot doorgeknipt.",
     "Boe! Het spookje heeft je prijs laten verdwijnen.",
     "De cowboy heeft je prijs gewonnen met een potje poker.",
@@ -225,6 +241,42 @@
     "Max de hond heeft je prijs in de tuin begraven.",
     "De agenten hebben je prijs in beslag genomen.",
     "De Kerstman heeft je naam per ongeluk op de stoute lijst gezet.",
+    "De zwarte kat liep over je lot. Dat brengt ongeluk.",
+    "De muis heeft een gaatje in je lot geknaagd, precies waar de prijs stond.",
+    "De Taxman stuurt een aanslag: je moet 3 stukjes terugbetalen.",
+    "Schoonmoeder Trudy heeft je prijs al ingepakt, maar weet niet meer waar.",
+    "Trudy heeft je lot gebruikt als boodschappenlijstje.",
+    "De schoonvader zit op je prijs en staat voorlopig niet op.",
+    "Octo heeft je prijs, maar weet niet meer in welke arm.",
+    "Turbo de schildpad was sneller dan jij, de prijs is al weg.",
+    "Super Slak liet een slijmspoor op je lot achter. Onleesbaar.",
+    "Rebecca dacht dat het lot van haar was en heeft het al opengekrast.",
+    "De boef heeft je prijs verruild voor een stukje uit een andere doos.",
+    "Sinterklaas heeft je prijs per ongeluk in zijn eigen zak gestopt.",
+    "De Kerstman zit vast in de schoorsteen, met je prijs.",
+    "De handjes uit de puzzel hebben je prijs gepakt.",
+    "De oogjes hebben gezien wie je prijs heeft, maar ze zeggen niks.",
+    "Het kunstgebit heeft in je prijs gebeten.",
+    "De haaienvin cirkelt nog om je prijs heen.",
+    "Het spookje liet je prijs zo schrikken dat hij is weggerend.",
+    "De cowboy heeft je prijs met zijn lasso gevangen en is weggereden.",
+    "De slang heeft zich om je prijs gekruld en laat niet meer los.",
+    "De Scouts hebben je prijs gebruikt om het kampvuur aan te steken.",
+    "De agenten hebben je lot als bewijsstuk meegenomen.",
+    "De krab is er zijwaarts met je prijs vandoor.",
+    "Max de hond kwispelt, maar heeft echt geen idee waar je prijs is.",
+    "De kat heeft met je lot gespeeld tot het onder de kast lag.",
+    "Jan doet 3 tot 4 maanden over één tekening. Jouw prijs duurt ook nog even.",
+    "Sinterklaas en de Kerstman hebben ruzie over wie je prijs mag brengen.",
+    "Jan leerde ooit voor huisschilder en heeft per ongeluk over je prijs heen geverfd.",
+    "Dit lot is ondertekend door Jean Pion, de schuilnaam van Jan. Nep!",
+    "De Scouts hebben een knoop in je lot gelegd en krijgen hem niet meer los.",
+    "Je prijs ligt onder de bank, naast het stukje dat altijd kwijt is.",
+    "Je prijs zat in de doos van morgen.",
+    "Je prijs zit in een puzzel van 5000 stukjes. Succes met zoeken!",
+    "Bijna! Je had nog één stukje nodig.",
+    "Geen prijs, maar wel 54 stukjes. Dat is ook wat.",
+    "Niks gewonnen, maar wel weer een dag dichter bij Kerstmis.",
   ];
   const PRIJSDAGEN = 8;
   const KRAS_GENOEG = 0.7; // the share that must be scratched away before the rest of the layer falls away
@@ -242,24 +294,59 @@
     return l;
   }
 
-  // the whole year of one person: day -> {prijs} or {helaas: index}
-  function loten(naam, jaar) {
+  // the prize days of one person: 8 of the 24 from a seed of name + year (the same on every device, every time)
+  function prijsdagen(naam, jaar) {
     const r = rng(`${naam.trim().toLowerCase()}|${jaar}|puzzullu-kraslot`);
-    const dagen = Array.from({ length: A.DAGEN }, (_, i) => i + 1);
-    const prijsdagen = schud(dagen, r).slice(0, PRIJSDAGEN).sort((x, y) => x - y);
-    const prijzen = schud(PRIJZEN, r).slice(0, PRIJSDAGEN);
-    const grappen = schud(HELAAS.map((_, i) => i), r);
-    const uit = {};
-    prijsdagen.forEach((d, i) => { uit[d] = { prijs: PRIJZEN.indexOf(prijzen[i]) }; });
-    const nietDagen = dagen.filter((d) => !uit[d]);
-    nietDagen.forEach((d, i) => { uit[d] = { helaas: grappen[i] }; });
-    // "Nog x dagen" never on the 24th (no days left): swap it with another no-prize day
-    const laatste = nietDagen[nietDagen.length - 1];
-    if (laatste === A.DAGEN && uit[laatste].helaas === AFTEL && nietDagen.length > 1) {
-      const ander = nietDagen[nietDagen.length - 2];
-      [uit[laatste].helaas, uit[ander].helaas] = [uit[ander].helaas, uit[laatste].helaas];
+    return new Set(schud(Array.from({ length: A.DAGEN }, (_, i) => i + 1), r).slice(0, PRIJSDAGEN));
+  }
+
+  // The texts are dealt for the whole group at once, day by day (within a day by name): each lot gets the text that
+  // was dealt least often and longest ago (ties in a shuffled order per year), so repeats are as far apart as they can
+  // be, never on the same day as someone else and never twice for the same person. The group = everyone with an advent
+  // time this year (plus whoever scratches); someone new joining can change the texts of the days after, not who wins.
+  const groepCache = new Map();
+  function groepLoten(namen, jaar) {
+    const sleutel = `${jaar}|${namen.join("|")}`;
+    if (groepCache.has(sleutel)) return groepCache.get(sleutel);
+    const stapel = (soort, aantal) => {
+      const volgorde = schud([...Array(aantal).keys()], rng(`${jaar}|${soort}|puzzullu-kraslot`));
+      const keer = new Array(aantal).fill(0), laatst = new Array(aantal).fill(-1);
+      return (nee, dag) => {
+        let beste = -1;
+        for (const k of volgorde) {
+          if (nee.has(k)) continue;
+          if (beste < 0 || keer[k] < keer[beste] || (keer[k] === keer[beste] && laatst[k] < laatst[beste])) beste = k;
+        }
+        keer[beste]++; laatst[beste] = dag;
+        return beste;
+      };
+    };
+    const prijs = stapel("prijs", PRIJZEN.length), grap = stapel("helaas", HELAAS.length);
+    const dagen = new Map(namen.map((n) => [n, prijsdagen(n, jaar)]));
+    const gehad = new Map(namen.map((n) => [n, { prijs: new Set(), helaas: new Set() }]));
+    const uit = new Map(namen.map((n) => [n, {}]));
+    for (let dag = 1; dag <= A.DAGEN; dag++) {
+      const vandaag = { prijs: new Set(), helaas: new Set() };
+      for (const n of namen) {
+        const soort = dagen.get(n).has(dag) ? "prijs" : "helaas";
+        const nee = new Set([...vandaag[soort], ...gehad.get(n)[soort]]);
+        if (soort === "helaas" && dag === A.DAGEN) nee.add(AFTEL); // "Nog x dagen" never on the 24th
+        const k = (soort === "prijs" ? prijs : grap)(nee, dag);
+        vandaag[soort].add(k);
+        gehad.get(n)[soort].add(k);
+        uit.get(n)[dag] = { [soort]: k };
+      }
     }
+    groepCache.set(sleutel, uit);
     return uit;
+  }
+
+  // the whole year of one person: day -> {prijs: index} or {helaas: index}
+  function loten(naam, jaar) {
+    const ik = naam.trim().toLowerCase();
+    const namen = new Set([ik]);
+    for (const r of J.rijen.concat(J.oud || [])) namen.add(String(r.maker).trim().toLowerCase());
+    return groepLoten([...namen].sort((x, y) => x.localeCompare(y, "nl")), jaar).get(ik);
   }
 
   const nogDagen = (dag) => { const x = A.DAGEN - dag; return `Nog ${x} ${x === 1 ? "dag" : "dagen"}`; };

@@ -78,7 +78,7 @@
         .sort((x, y) => (y.datum || "").localeCompare(x.datum || ""))[0] || null;
       return { ...p, poging, nieuwste, oud, n: rijen.length, som, gem: rijen.length ? som / rijen.length : null, keerSnelst, totaal,
         voorspel: voorspel(rijen), klaar: p.dagen.size >= DAGEN };
-    }).sort((x, y) => y.n - x.n || x.som - y.som || opNaam(x.naam, y.naam));
+    }).sort((x, y) => (x.gem == null) - (y.gem == null) || (x.gem || 0) - (y.gem || 0) || opNaam(x.naam, y.naam)); // fastest average first
     return { mensen, snelste };
   }
 
