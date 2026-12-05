@@ -1,4 +1,9 @@
 [
+ {"version": "2.3.0",
+  "date": "2026-12-05",
+  "changes": [
+  "Een puzzel die niet van ons is, zoals in een vakantiehuis of een puzzelcafé, kan nu als doos \u201cniet van ons\u201d worden toegevoegd, eventueel met van wie hij is. De tijd telt gewoon mee, maar de doos telt niet als doos in de kast en de generator kiest hem niet."
+  ]},
  {"version": "2.2.5",
   "date": "2026-12-02",
   "changes": [

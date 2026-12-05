@@ -58,7 +58,7 @@
   }
 
   const exVan = (afbId) => D.exemplaren.filter((e) => e.afbeelding === afbId);
-  const doosNaam = (e) => `${e.stukjes || "?"}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""} · ${e.eigenaren.length ? e.eigenaren.join(" & ") : "geen eigenaar"}`;
+  const doosNaam = (e) => `${e.stukjes || "?"}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""} · ${PZ.eigenaar(e)}`;
   const vandaag = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const reqId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   const personen = () => Object.keys(D.keer).concat(D.personen || []).filter((v, i, a) => a.indexOf(v) === i)
@@ -408,7 +408,7 @@
       const vrij = J.dozen.filter((e) => !e.weg);
       const standaard = ik() ? A.standaardDoos(J, ik()) : null;
       $("adv-dozen").innerHTML = vrij.length
-        ? vrij.map((e) => `<label><input type="radio" name="adv-doos" value="${esc(e.id)}"${standaard && standaard.id === e.id ? " checked" : ""}> ${esc(e.eigenaren.length ? e.eigenaren.join(" & ") : "geen eigenaar")}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""}</label>`).join("")
+        ? vrij.map((e) => `<label><input type="radio" name="adv-doos" value="${esc(e.id)}"${standaard && standaard.id === e.id ? " checked" : ""}> ${esc(PZ.eigenaar(e))}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""}</label>`).join("")
         : '<p class="muted">Niemand heeft de kalender van dit jaar. Voeg eerst een doos toe bij Dozen.</p>';
       const klaar = mijnDagen();
       const vandaag = J.jaar === ditJaar ? A.vandaagDag() : 0;
@@ -596,11 +596,23 @@
     hint();
   });
   $("doos-eigenaren").addEventListener("click", () => setTimeout(hint));
+  // "Niet van ons": a box of someone outside the group (holiday home, puzzle cafe): no owners, only "van wie?"
+  const vanNiemand = () => $("doos-extern").checked;
+  const vanWie = () => $("doos-van").value.replace(/\s+/g, " ").trim().replace(/,/g, "");
+  $("doos-extern").addEventListener("change", () => {
+    $("doos-wie").hidden = vanNiemand();
+    $("doos-van-veld").hidden = !vanNiemand();
+    if (vanNiemand()) $("doos-van").focus();
+    hint();
+  });
+  $("doos-van").addEventListener("input", hint);
 
   // "this will be box 2" when the same owner(s) already have this version
   function hint() {
-    const wie = eigenaren.gekozen().sort((x, y) => x.localeCompare(y, "nl")).join();
-    const zelfde = doosAfb && doosStukjes && wie ? exVan(doosAfb.id).filter((e) => e.stukjes === doosStukjes && e.eigenaren.join() === wie) : [];
+    const zelfdeEigenaar = vanNiemand()
+      ? (e) => e.extern && e.van.toLowerCase() === vanWie().toLowerCase()
+      : ((wie) => (e) => wie && !e.extern && e.eigenaren.join() === wie)(eigenaren.gekozen().sort((x, y) => x.localeCompare(y, "nl")).join());
+    const zelfde = doosAfb && doosStukjes ? exVan(doosAfb.id).filter((e) => e.stukjes === doosStukjes && zelfdeEigenaar(e)) : [];
     $("doos-hint").textContent = zelfde.length ? `Deze eigenaar heeft deze versie al; dit wordt doos ${Math.max(...zelfde.map((e) => e.volgnummer)) + 1}.` : "";
   }
 
@@ -610,15 +622,18 @@
     fout("");
     if (!doosAfb) return fout("Kies een puzzel.");
     if (!doosStukjes || !Number.isInteger(doosStukjes)) return fout("Kies of vul het aantal stukjes in.");
-    const wie = eigenaren.gekozen();
-    if (!wie.length) return fout("Kies van wie de doos is.");
+    const extern = vanNiemand(), van = vanWie();
+    const wie = extern ? [] : eigenaren.gekozen();
+    if (!extern && !wie.length) return fout("Kies van wie de doos is, of vink \u201cNiet van ons\u201d aan.");
     const knop = ev.submitter || $("doos-form").querySelector("button[type=submit]");
     knop.disabled = true;
     try {
-      const r = await bewaar("/api/exemplaar", { afbeelding_id: doosAfb.id, stukjes: doosStukjes, eigenaren: wie });
+      const r = await bewaar("/api/exemplaar", extern ? { afbeelding_id: doosAfb.id, stukjes: doosStukjes, extern: true, van }
+        : { afbeelding_id: doosAfb.id, stukjes: doosStukjes, eigenaren: wie });
       D.exemplaren.push({ id: r.exemplaar_id, afbeelding: doosAfb.id, stukjes: doosStukjes, eigenaren: [...wie].sort((x, y) => x.localeCompare(y, "nl")),
-        volgnummer: r.volgnummer || 1, missend: 0, weg: false });
+        volgnummer: r.volgnummer || 1, missend: 0, weg: false, extern, van: extern ? van : "" });
       eigenaren.leeg();
+      $("doos-van").value = "";
       tekenDozen();
       hint();
       fout("");

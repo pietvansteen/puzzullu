@@ -15,6 +15,7 @@
  *                     gefilmd true/false, missend (missing pieces of the box from now on) | null = unchanged
  *                     -> {ok, log_id}
  *   addExemplaar      afbeelding_id, stukjes, eigenaren [names]  -> {ok, exemplaar_id, volgnummer}
+ *                     or extern: true, van "" (not ours: status "niet van ons", eigenaar = who, no person)
  *   removeExemplaar   exemplaar_id                              -> status "weg" (the row and its logs stay)
  *   setMissing        exemplaar_id, missend (number)
  *   setVideoUrl       log_id, video_url                         -> also gefilmd "ja"
@@ -107,29 +108,36 @@ function pzAddExemplaar(b) {
   if (!pzFind(afb, "afbeelding_id", b.afbeelding_id)) throw new Error("unknown picture " + b.afbeelding_id);
   const stukjes = Number(b.stukjes);
   if (!(stukjes > 0)) throw new Error("how many pieces?");
-  const eigenaren = pzNames(b.eigenaren);
-  if (!eigenaren.length) throw new Error("whose box is it?");
+  // extern: not ours (holiday home, puzzle cafe): eigenaar only says who (optional), never a person
+  const extern = !!b.extern;
+  const van = String(b.van || "").replace(/\s+/g, " ").trim();
+  if (/^[=+\-@]/.test(van)) throw new Error("a name may not start with = + - @");
+  const eigenaren = extern ? [] : pzNames(b.eigenaren);
+  if (!extern && !eigenaren.length) throw new Error("whose box is it?");
 
   const ex = pzTab("Exemplaren");
   const rows = pzRows(ex);
-  const owners = eigenaren.join(", ").toLowerCase();
+  const isExtern = (r) => String(r.status).replace(/\s+/g, " ").trim().toLowerCase() === "niet van ons";
+  const owners = extern ? van.toLowerCase() : eigenaren.join(", ").toLowerCase();
   // the same owner(s) with the same version already: this is box 2 (3, ...)
   let volgnummer = 1;
   rows.forEach((r) => {
-    if (r.afbeelding_id === b.afbeelding_id && Number(r.stukjes) === stukjes
-        && pzNames(String(r.eigenaar).split(",")).join(", ").toLowerCase() === owners) {
+    const zelfde = extern ? isExtern(r) && String(r.eigenaar).replace(/\s+/g, " ").trim().toLowerCase() === owners
+      : !isExtern(r) && pzNames(String(r.eigenaar).split(",")).join(", ").toLowerCase() === owners;
+    if (r.afbeelding_id === b.afbeelding_id && Number(r.stukjes) === stukjes && zelfde) {
       volgnummer = Math.max(volgnummer, (Number(r.volgnummer) || 1) + 1);
     }
   });
   const ids = new Set(rows.map((r) => r.exemplaar_id));
-  let exId = [b.afbeelding_id, stukjes, pzSlug(eigenaren.join("-"))].join("-") + (volgnummer > 1 ? "-" + volgnummer : "");
+  const wie = extern ? ["extern", pzSlug(van)].filter(Boolean).join("-") : pzSlug(eigenaren.join("-"));
+  let exId = [b.afbeelding_id, stukjes, wie].join("-") + (volgnummer > 1 ? "-" + volgnummer : "");
   for (let n = 2; ids.has(exId); n++) exId = exId.replace(/-\d+$/, "") + "-" + n;
   const today = new Date();
   pzAppend(ex, "exemplaar_id", {
-    exemplaar_id: exId, afbeelding_id: b.afbeelding_id, stukjes: stukjes, eigenaar: eigenaren.join(", "),
-    volgnummer: volgnummer, missende_stukjes: 0, status: "in bezit", toegevoegd_op: today, gewijzigd_op: today,
+    exemplaar_id: exId, afbeelding_id: b.afbeelding_id, stukjes: stukjes, eigenaar: extern ? van : eigenaren.join(", "),
+    volgnummer: volgnummer, missende_stukjes: 0, status: extern ? "niet van ons" : "in bezit", toegevoegd_op: today, gewijzigd_op: today,
   }, { toegevoegd_op: "d-m-yyyy", gewijzigd_op: "d-m-yyyy" });
-  pzAddPersons(eigenaren);
+  if (!extern) pzAddPersons(eigenaren);
   return { ok: true, exemplaar_id: exId, volgnummer: volgnummer };
 }
 

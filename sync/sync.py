@@ -198,6 +198,19 @@ def number(s):
 
 # ---------------------------------------------------------------- new layout
 
+def exemplaar(r, c):
+    """One box. Status "niet van ons": a box of someone outside the group (a holiday home, a puzzle cafe), done
+    there; the eigenaar column then only describes who (optional), so it has no owners: "extern" and "van"."""
+    status = " ".join(cell(r, c["status"]).lower().split())
+    extern = status == "niet van ons"
+    return {
+        "id": cell(r, c["id"]), "afbeelding": cell(r, c["afb"]), "stukjes": number(cell(r, c["stukjes"])),
+        "eigenaren": [] if extern else makers(cell(r, c["eigenaar"])), "volgnummer": number(cell(r, c["nr"])) or 1,
+        "missend": missing(cell(r, c["missend"]) or "0"), "weg": status == "weg",
+        "extern": extern, "van": " ".join(cell(r, c["eigenaar"]).split()) if extern else "",
+    }
+
+
 def parse_new(tabs):
     rows = tabs["AFBEELDINGEN"]
     c = columns(rows[0], id=("afbeelding_id",), en=("titel_en",), nl=("titel_nl",), tekenaar=("tekenaar",),
@@ -212,11 +225,7 @@ def parse_new(tabs):
     rows = tabs["EXEMPLAREN"]
     c = columns(rows[0], id=("exemplaar_id",), afb=("afbeelding_id",), stukjes=("stukjes",), eigenaar=("eigenaar",),
                 nr=("volgnummer",), missend=("missende",), status=("status",))
-    exemplaren = [{
-        "id": cell(r, c["id"]), "afbeelding": cell(r, c["afb"]), "stukjes": number(cell(r, c["stukjes"])),
-        "eigenaren": makers(cell(r, c["eigenaar"])), "volgnummer": number(cell(r, c["nr"])) or 1,
-        "missend": missing(cell(r, c["missend"]) or "0"), "weg": cell(r, c["status"]).lower() == "weg",
-    } for r in rows[1:] if cell(r, c["id"])]
+    exemplaren = [exemplaar(r, c) for r in rows[1:] if cell(r, c["id"])]
 
     rows = tabs["LOGS"]
     c = columns(rows[0], id=("log_id",), ex=("exemplaar_id",), tijd=("tijd",), datum=("datum",), makers=("makers",),

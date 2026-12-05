@@ -147,5 +147,12 @@
     (loggen || nav.lastElementChild).insertAdjacentHTML(loggen ? "beforebegin" : "afterend", `<a href="/advent/"${hier ? ' aria-current="page"' : ""}>Advent</a>`);
   }
 
-  window.PZ = { esc, getal: (n) => getal.format(n), tijd, datum, sterren, data, admin, youtube, meldingen };
+  // whose box, as plain text (escape it): "Dixie & Lauren", "niet van ons · Vakantiehuis Texel" (a box of someone
+  // outside the group, status "niet van ons" in the Sheet) or "geen eigenaar"
+  const eigenaar = (e) => e.extern ? ["niet van ons", e.van].filter(Boolean).join(" · ")
+    : e.eigenaren.length ? e.eigenaren.join(" & ") : "geen eigenaar";
+  // the same as a note under a time: "doos van Dixie & Lauren", "niet van ons · …", "doos van niemand"
+  const doosVan = (e) => e.extern ? eigenaar(e) : `doos van ${e.eigenaren.length ? e.eigenaren.join(" & ") : "niemand"}`;
+
+  window.PZ = { esc, getal: (n) => getal.format(n), tijd, datum, sterren, data, admin, youtube, meldingen, eigenaar, doosVan };
 })();

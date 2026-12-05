@@ -48,11 +48,15 @@ def act(b):
         return {"ok": True, "log_id": row["log_id"]}
     if a == "addExemplaar":
         h, d = rows("exemplaren")
-        own = ", ".join(sorted(b["eigenaren"]))
-        same = [r for r in d if r[1] == b["afbeelding_id"] and r[2] == str(b["stukjes"]) and r[3] == own]
+        extern = bool(b.get("extern"))
+        own = b.get("van", "") if extern else ", ".join(sorted(b["eigenaren"]))
+        status = "niet van ons" if extern else "in bezit"
+        same = [r for r in d if r[1] == b["afbeelding_id"] and r[2] == str(b["stukjes"]) and r[3] == own
+                and (r[6] == status) == extern]
         nr = max([int(r[4] or 1) for r in same], default=0) + 1
-        ex = f"{b['afbeelding_id']}-{b['stukjes']}-{slug('-'.join(sorted(b['eigenaren'])))}" + (f"-{nr}" if nr > 1 else "")
-        d.append([ex, b["afbeelding_id"], str(b["stukjes"]), own, str(nr), "0", "in bezit", dmy(date.today()), dmy(date.today())])
+        wie = "-".join(filter(None, ["extern", slug(own)])) if extern else slug('-'.join(sorted(b['eigenaren'])))
+        ex = f"{b['afbeelding_id']}-{b['stukjes']}-{wie}" + (f"-{nr}" if nr > 1 else "")
+        d.append([ex, b["afbeelding_id"], str(b["stukjes"]), own, str(nr), "0", status, dmy(date.today()), dmy(date.today())])
         save("exemplaren", h, d)
         return {"ok": True, "exemplaar_id": ex, "volgnummer": nr}
     if a in ("removeExemplaar", "setMissing"):

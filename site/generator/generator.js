@@ -31,7 +31,7 @@
   function voorbereiden(d) {
     const afb = Object.fromEntries(d.afbeeldingen.map((a) => [a.id, a]));
     const ex = Object.fromEntries(d.exemplaren.map((e) => [e.id, e]));
-    const dozen = d.exemplaren.filter((e) => !e.weg && afb[e.afbeelding]);
+    const dozen = d.exemplaren.filter((e) => !e.weg && !e.extern && afb[e.afbeelding]);   // not someone else's box (holiday home)
     // per version: who did it, how often, the best time and the last date
     const gedaan = {};
     const keer = {};

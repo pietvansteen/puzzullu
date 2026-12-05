@@ -8,7 +8,7 @@ Puzzullu API behind nginx on /api/. Standard library only, no pip needed.
   POST /api/jvh             the same, and fetch the JvH catalogue now too
   POST /api/log             a time:          {exemplaar_id, tijd "u:mm:ss" | "", datum "YYYY-MM-DD", makers [..],
                                               compleet "ja" | n, gefilmd, missend n | null}
-  POST /api/exemplaar       a new box:       {afbeelding_id, stukjes, eigenaren [..]}
+  POST /api/exemplaar       a new box:       {afbeelding_id, stukjes, eigenaren [..]} or {..., extern: true, van ""}
   POST /api/exemplaar/weg   a box is gone:   {exemplaar_id}
   POST /api/missend         missing pieces:  {exemplaar_id, missend}
   POST /api/video           a video link:    {log_id, video_url}
@@ -180,9 +180,14 @@ def check_log(b):
 
 
 def check_exemplaar(b):
-    return {"afbeelding_id": key(b.get("afbeelding_id"), "puzzel"),
-            "stukjes": number(b.get("stukjes"), "Het aantal stukjes", 1, 99999),
-            "eigenaren": names(b.get("eigenaren"), "eigenaar")}
+    out = {"afbeelding_id": key(b.get("afbeelding_id"), "puzzel"),
+           "stukjes": number(b.get("stukjes"), "Het aantal stukjes", 1, 99999)}
+    if b.get("extern"):  # not ours (holiday home, puzzle cafe): no owners, only an optional "van wie"
+        van = " ".join(str(b.get("van") or "").split())
+        if van and not NAME_RE.match(van):
+            raise Invalid("Van wie klopt niet (geen komma's, niet beginnen met = + - @, hooguit 40 tekens).")
+        return {**out, "extern": True, "van": van}
+    return {**out, "eigenaren": names(b.get("eigenaren"), "eigenaar")}
 
 
 def check_video(b):

@@ -31,7 +31,7 @@
         gelegd: Math.max(0, stukjes - (typeof l.missend === "number" ? l.missend : 0)) };
     });
     const getimed = logs.filter((l) => l.sec != null && l.stukjes);
-    const dozen = d.exemplaren.filter((e) => !e.weg);
+    const dozen = d.exemplaren.filter((e) => !e.weg && !e.extern);   // in our cupboards: not gone, not someone else's
     huidig = { ...d, afb, ex, logs, getimed, dozen };
     return huidig;
   }
@@ -240,13 +240,13 @@
     }
     const exs = Object.values(D.ex).filter((e) => e.afbeelding === afbId);
     const logs = D.logs.filter((l) => l.e && l.e.afbeelding === afbId);
-    const doos = (e) => `<span class="doos${e.weg ? " is-weg" : ""}">${e.eigenaren.length ? esc(e.eigenaren.join(" & ")) : "geen eigenaar"}`
+    const doos = (e) => `<span class="doos${e.weg ? " is-weg" : ""}${e.extern ? " is-extern" : ""}">${esc(PZ.eigenaar(e))}`
       + `${e.volgnummer > 1 ? `<sup>${e.volgnummer}</sup>` : ""}${e.missend == null ? ' <span class="min">(−?)</span>' : e.missend ? ` <span class="min">(−${e.missend})</span>` : ""}`
       + `${e.weg ? ' <span class="weg">(weg)</span>' : ""}</span>`;
     const rij = (l, meer) => {
       const film = youtube(l.video) ? `<a class="film yt" href="${esc(l.video)}" target="_blank" rel="noopener" aria-label="Bekijk de video">${ICON_YOUTUBE}</a>`
         : l.gefilmd || l.video ? `<span class="film cam" title="Gefilmd, video komt nog">${ICON_CAMERA}</span>` : '<span class="film"></span>';
-      const noot = [meer ? `doos van ${l.e.eigenaren.length ? esc(l.e.eigenaren.join(" & ")) : "niemand"}` : "",
+      const noot = [meer ? esc(PZ.doosVan(l.e)) : "",
         l.missend == null ? "niet compleet" : l.missend ? `${l.missend} missend` : ""].filter(Boolean).join(" · ");
       return `<li${l.id === logId ? ' class="nu" aria-current="true"' : ""}><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>`
         + `<span class="wie">${mensen(l.makers)}${noot ? `<small>${noot}</small>` : ""}</span>`

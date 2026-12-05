@@ -379,12 +379,12 @@
       <div class="pz-body">${binnen}${extra ? `<p class="pz-extra">${extra}</p>` : ""}</div></details></li>`;
   }
 
-  // a box as "Hanna² (−1)", "Simon (weg)" or "geen eigenaar"
+  // a box as "Hanna² (−1)", "Simon (weg)", "niet van ons · Vakantiehuis" or "geen eigenaar"
   function doos(e) {
     const nr = e.volgnummer > 1 ? `<sup>${e.volgnummer}</sup>` : "";
     const missend = e.missend == null ? ' <span class="min">(−?)</span>' : e.missend ? ` <span class="min">(−${e.missend})</span>` : "";
     const weg = e.weg ? ' <span class="weg">(weg)</span>' : "";
-    return `<span class="doos${e.weg ? " is-weg" : ""}">${e.eigenaren.length ? esc(e.eigenaren.join(" & ")) : "geen eigenaar"}${nr}${missend}${weg}</span>`;
+    return `<span class="doos${e.weg ? " is-weg" : ""}${e.extern ? " is-extern" : ""}">${esc(PZ.eigenaar(e))}${nr}${missend}${weg}</span>`;
   }
 
   // one version (piece count) with all its boxes; the times of all those boxes together, fastest first
@@ -406,7 +406,7 @@
       : l.gefilmd || l.video ? `<span class="film cam" title="Gefilmd, video komt nog" aria-label="Gefilmd, video komt nog">${ICON_CAMERA}</span>`
       : '<span class="film"></span>';
     const notities = [
-      e ? `doos van ${e.eigenaren.length ? esc(e.eigenaren.join(" & ")) : "niemand"}${e.volgnummer > 1 ? ` (${e.volgnummer})` : ""}` : "",
+      e ? `${esc(PZ.doosVan(e))}${e.volgnummer > 1 ? ` (${e.volgnummer})` : ""}` : "",
       l.missend == null ? "niet compleet" : l.missend ? `${l.missend} missend` : "",
     ].filter(Boolean).join(" · ");
     return `<li><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>
