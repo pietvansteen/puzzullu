@@ -1,4 +1,9 @@
 [
+ {"version": "2.3.1",
+  "date": "2026-12-05",
+  "changes": [
+  "Een puzzel die niet van ons is log je nu in één keer bij Tijd loggen met \u201cNiet van ons (eenmalig)\u201d; je hoeft eerst geen doos meer toe te voegen. Na het loggen staat die doos niet meer tussen de dozen om uit te kiezen."
+  ]},
  {"version": "2.3.0",
   "date": "2026-12-05",
   "changes": [

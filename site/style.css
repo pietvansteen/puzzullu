@@ -335,7 +335,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 .95rem/1.3 var(--f-display); 
 .laatst-log small { display: block; margin-top: 2px; font-size: .8rem; }
 .card h2, .card h3 { margin: 0; }
 .veld { display: grid; gap: 6px; font: 500 .95rem/1.3 var(--f-display); }
-.veld input, .nieuw-naam input, .klein-getal, .tijdvelden input {
+.veld input, .nieuw-naam input, .extern-doos input[type=text], .klein-getal, .tijdvelden input {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -343,7 +343,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 .95rem/1.3 var(--f-display); 
   color: var(--ink);
   font-family: var(--f-body);
 }
-.veld input:focus, .nieuw-naam input:focus, .klein-getal:focus, .tijdvelden input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.veld input:focus, .nieuw-naam input:focus, .extern-doos input[type=text]:focus, .klein-getal:focus, .tijdvelden input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .knop {
   justify-self: start;
   padding: 10px 20px;
@@ -413,6 +413,13 @@ legend { padding: 0; margin-bottom: 6px; font: 500 .95rem/1.3 var(--f-display); 
 .tijdvelden span { font-weight: 700; }
 .klein-getal { width: 5em; padding: 6px 8px; }
 .klein-getal.breed { width: 9em; margin-top: 8px; }
+/* Tijd loggen, "Niet van ons (eenmalig)": its fields indented under the radio's text, with a line in front */
+.extern-doos { display: grid; gap: 6px; margin: 14px 0 4px 26px; padding-left: 14px; border-left: 2px solid var(--line); }
+.extern-doos .sub { font-size: .85rem; color: var(--muted); }
+.extern-doos .sub + * { margin-bottom: 8px; }
+.extern-doos .stukjes-rij { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.extern-doos .klein-getal.breed { margin-top: 0; }
+.extern-doos p { margin: 4px 0 0; font-size: .85rem; }
 #doos-info, #doos-form, #rating-info { display: grid; gap: 14px; }
 #doos-form { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dozen, .videolijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

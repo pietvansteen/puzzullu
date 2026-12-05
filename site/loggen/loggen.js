@@ -87,12 +87,13 @@
 
   // ---------------------------------------------------------------- search with suggestions (picture)
 
-  function zoeker(inputId, lijstId, filter, kies) {
+  function zoeker(inputId, lijstId, filter, kies, voorkeur = () => true) {
     const input = $(inputId), lijst = $(lijstId);
     const toon = () => {
       const q = input.value.trim().toLowerCase();
       const hits = q ? Object.values(D.afb).filter((a) => a.zoek.includes(q) && filter(a))
-        .sort((x, y) => (x.naam.toLowerCase().startsWith(q) ? 0 : 1) - (y.naam.toLowerCase().startsWith(q) ? 0 : 1)
+        .sort((x, y) => (voorkeur(x) ? 0 : 1) - (voorkeur(y) ? 0 : 1)
+          || (x.naam.toLowerCase().startsWith(q) ? 0 : 1) - (y.naam.toLowerCase().startsWith(q) ? 0 : 1)
           || x.naam.localeCompare(y.naam, "nl")).slice(0, 8) : [];
       lijst.innerHTML = hits.map((a) => `<li><button type="button" data-id="${esc(a.id)}"><b>${esc(a.naam)}</b>${a.nl && a.nl !== a.naam ? `<small>${esc(a.nl)}</small>` : ""}</button></li>`).join("")
         || (q ? '<li class="geen">Niets gevonden</li>' : "");
@@ -181,19 +182,46 @@
   const tekenMakers = () => makers.teken();
   let tijdAfb = null, tijdDoos = null;
 
-  zoeker("tijd-zoek", "tijd-sugg", (a) => exVan(a.id).some((e) => !e.weg), kiesPuzzel);
+  // a box to log a time on: not gone, and not a box of someone else that was done already (a one-off: the holiday home)
+  const logbaar = (e) => !e.weg && !(e.extern && D.logs.some((l) => l.exemplaar === e.id));
+  // every puzzle can be logged ("Niet van ons (eenmalig)"); the ones with a box of ours come first
+  zoeker("tijd-zoek", "tijd-sugg", () => true, kiesPuzzel, (a) => exVan(a.id).some(logbaar));
 
+  // "Niet van ons (eenmalig)": a box of someone outside the group, made in the Sheet when the time is saved
+  let extern = null;   // { stukjes, van } while that choice is on
   function kiesPuzzel(a) {
     tijdAfb = a;
     tijdDoos = null;
+    extern = null;
     voorspelling();
-    const exs = exVan(a.id).filter((e) => !e.weg).sort((x, y) => (x.stukjes || 0) - (y.stukjes || 0));
+    const exs = exVan(a.id).filter(logbaar).sort((x, y) => (x.stukjes || 0) - (y.stukjes || 0));
     $("tijd-doos").hidden = false;
-    $("tijd-dozen").innerHTML = exs.length
-      ? exs.map((e) => `<label><input type="radio" name="doos" value="${esc(e.id)}"${exs.length === 1 ? " checked" : ""}> ${esc(doosNaam(e))}${missendTekst(e)}</label>`).join("")
-      : '<p class="muted">Niemand heeft deze puzzel (meer). Voeg eerst een doos toe bij Dozen.</p>';
+    $("tijd-extern").hidden = true;
+    $("tijd-dozen").innerHTML = exs.map((e) => `<label><input type="radio" name="doos" value="${esc(e.id)}"${exs.length === 1 ? " checked" : ""}> ${esc(doosNaam(e))}${missendTekst(e)}</label>`).join("")
+      + `<label><input type="radio" name="doos" value="extern"> Niet van ons (eenmalig)</label>`;
+    $("tijd-ext-versies").innerHTML = (a.versies || []).map((v) => `<button type="button" class="chip" data-v="${v}" aria-pressed="false">${v}</button>`).join("");
+    $("tijd-ext-stukjes").value = "";
+    $("tijd-ext-van").value = "";
     if (exs.length === 1) kiesDoos(exs[0]);
   }
+
+  // the chosen piece count and "van wie" become a box that is not in the Sheet yet (no id)
+  function kiesExtern() {
+    const stukjes = extern.stukjes;
+    for (const x of $("tijd-ext-versies").querySelectorAll(".chip")) x.setAttribute("aria-pressed", Number(x.dataset.v) === stukjes);
+    extern.van = $("tijd-ext-van").value.replace(/\s+/g, " ").trim().replace(/,/g, "");
+    tijdDoos = stukjes ? { id: null, afbeelding: tijdAfb.id, stukjes, eigenaren: [], extern: true, van: extern.van, volgnummer: 1, missend: 0, weg: false } : null;
+    if (tijdDoos) kiesDoos(tijdDoos); else voorspelling();
+  }
+  $("tijd-ext-versies").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".chip");
+    if (!b) return;
+    extern.stukjes = extern.stukjes === Number(b.dataset.v) ? null : Number(b.dataset.v);
+    $("tijd-ext-stukjes").value = "";
+    kiesExtern();
+  });
+  $("tijd-ext-stukjes").addEventListener("input", () => { extern.stukjes = Number($("tijd-ext-stukjes").value) || null; kiesExtern(); });
+  $("tijd-ext-van").addEventListener("input", () => { if (tijdDoos) tijdDoos.van = extern.van = $("tijd-ext-van").value.replace(/\s+/g, " ").trim().replace(/,/g, ""); });
 
   // the last log entered (highest number), so you can see what is in already
   function tekenLaatste() {
@@ -229,6 +257,14 @@
   const missendTekst = (e) => (e.missend == null ? ' <span class="min">(−?)</span>' : e.missend ? ` <span class="min">(−${e.missend})</span>` : "");
 
   $("tijd-dozen").addEventListener("change", (ev) => {
+    const isExtern = ev.target.value === "extern";
+    $("tijd-extern").hidden = !isExtern;
+    if (isExtern) {
+      extern = { stukjes: (tijdAfb.versies || []).length === 1 ? tijdAfb.versies[0] : null, van: "" };
+      kiesExtern();
+      return;
+    }
+    extern = null;
     const e = D.exemplaren.find((x) => x.id === ev.target.value);
     if (e) kiesDoos(e);
   });
@@ -250,6 +286,7 @@
     ev.preventDefault();
     const fout = (t) => { $("tijd-fout").textContent = t; };
     fout("");
+    if (extern && !tijdDoos) return fout("Kies of vul het aantal stukjes in.");
     if (!tijdDoos) return fout("Kies een puzzel en een doos.");
     const wie = makers.gekozen();
     if (!wie.length) return fout("Kies wie hem gelegd heeft.");
@@ -267,13 +304,22 @@
     const compleet = document.querySelector("input[name=compleet]:checked").value;
     const mist = Number($("tijd-mist").value);
     if (compleet === "mist" && !(Number.isInteger(mist) && mist > 0)) return fout("Hoeveel stukjes missen er?");
-    const body = { exemplaar_id: tijdDoos.id, tijd: t, datum: d, makers: wie, compleet: compleet === "ja" ? "ja" : mist,
-      gefilmd: $("tijd-gefilmd").checked, missend: compleet === "ja" ? 0 : mist };
-
     const knop = ev.submitter || $("p-tijd").querySelector("button[type=submit]");
     knop.disabled = true;
     knop.textContent = "Opslaan…";
     try {
+      if (!tijdDoos.id) {
+        // "Niet van ons (eenmalig)": first the box (status "niet van ons"), then the time on it. When the time fails
+        // after this, the box is kept and saving again uses it
+        const nieuw = tijdDoos;
+        const r = await bewaar("/api/exemplaar", { afbeelding_id: nieuw.afbeelding, stukjes: nieuw.stukjes, extern: true, van: nieuw.van });
+        Object.assign(nieuw, { id: r.exemplaar_id, volgnummer: r.volgnummer || 1 });
+        if (laatsteVoorspelling && laatsteVoorspelling.doos == null) laatsteVoorspelling.doos = nieuw.id;
+        D.exemplaren.push(nieuw);
+        PD = null;
+      }
+      const body = { exemplaar_id: tijdDoos.id, tijd: t, datum: d, makers: wie, compleet: compleet === "ja" ? "ja" : mist,
+        gefilmd: $("tijd-gefilmd").checked, missend: compleet === "ja" ? 0 : mist };
       // this device gets no push message about its own log
       const r = await bewaar("/api/log", { ...body, stil: await PZ.meldingen.endpoint() });
       if (await PZ.meldingen.endpoint()) PZ.meldingen.gezien(Number(String(r.log_id).replace(/\D/g, "")) || undefined);
@@ -290,7 +336,8 @@
       for (const id of ["t-u", "t-m", "t-s", "tijd-zoek"]) $(id).value = "";
       $("tijd-gefilmd").checked = false;
       $("tijd-doos").hidden = true;
-      tijdAfb = tijdDoos = null;
+      $("tijd-extern").hidden = true;
+      tijdAfb = tijdDoos = extern = null;
       $("voorspelling").hidden = true;
       tekenVideos();
       tekenLaatste();
@@ -596,23 +643,10 @@
     hint();
   });
   $("doos-eigenaren").addEventListener("click", () => setTimeout(hint));
-  // "Niet van ons": a box of someone outside the group (holiday home, puzzle cafe): no owners, only "van wie?"
-  const vanNiemand = () => $("doos-extern").checked;
-  const vanWie = () => $("doos-van").value.replace(/\s+/g, " ").trim().replace(/,/g, "");
-  $("doos-extern").addEventListener("change", () => {
-    $("doos-wie").hidden = vanNiemand();
-    $("doos-van-veld").hidden = !vanNiemand();
-    if (vanNiemand()) $("doos-van").focus();
-    hint();
-  });
-  $("doos-van").addEventListener("input", hint);
-
   // "this will be box 2" when the same owner(s) already have this version
   function hint() {
-    const zelfdeEigenaar = vanNiemand()
-      ? (e) => e.extern && e.van.toLowerCase() === vanWie().toLowerCase()
-      : ((wie) => (e) => wie && !e.extern && e.eigenaren.join() === wie)(eigenaren.gekozen().sort((x, y) => x.localeCompare(y, "nl")).join());
-    const zelfde = doosAfb && doosStukjes ? exVan(doosAfb.id).filter((e) => e.stukjes === doosStukjes && zelfdeEigenaar(e)) : [];
+    const wie = eigenaren.gekozen().sort((x, y) => x.localeCompare(y, "nl")).join();
+    const zelfde = doosAfb && doosStukjes && wie ? exVan(doosAfb.id).filter((e) => e.stukjes === doosStukjes && !e.extern && e.eigenaren.join() === wie) : [];
     $("doos-hint").textContent = zelfde.length ? `Deze eigenaar heeft deze versie al; dit wordt doos ${Math.max(...zelfde.map((e) => e.volgnummer)) + 1}.` : "";
   }
 
@@ -622,18 +656,15 @@
     fout("");
     if (!doosAfb) return fout("Kies een puzzel.");
     if (!doosStukjes || !Number.isInteger(doosStukjes)) return fout("Kies of vul het aantal stukjes in.");
-    const extern = vanNiemand(), van = vanWie();
-    const wie = extern ? [] : eigenaren.gekozen();
-    if (!extern && !wie.length) return fout("Kies van wie de doos is, of vink \u201cNiet van ons\u201d aan.");
+    const wie = eigenaren.gekozen();
+    if (!wie.length) return fout("Kies van wie de doos is. Een doos die niet van ons is (vakantiehuis) kies je bij Tijd loggen.");
     const knop = ev.submitter || $("doos-form").querySelector("button[type=submit]");
     knop.disabled = true;
     try {
-      const r = await bewaar("/api/exemplaar", extern ? { afbeelding_id: doosAfb.id, stukjes: doosStukjes, extern: true, van }
-        : { afbeelding_id: doosAfb.id, stukjes: doosStukjes, eigenaren: wie });
+      const r = await bewaar("/api/exemplaar", { afbeelding_id: doosAfb.id, stukjes: doosStukjes, eigenaren: wie });
       D.exemplaren.push({ id: r.exemplaar_id, afbeelding: doosAfb.id, stukjes: doosStukjes, eigenaren: [...wie].sort((x, y) => x.localeCompare(y, "nl")),
-        volgnummer: r.volgnummer || 1, missend: 0, weg: false, extern, van: extern ? van : "" });
+        volgnummer: r.volgnummer || 1, missend: 0, weg: false, extern: false, van: "" });
       eigenaren.leeg();
-      $("doos-van").value = "";
       tekenDozen();
       hint();
       fout("");
