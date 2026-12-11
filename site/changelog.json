@@ -1,4 +1,9 @@
 [
+ {"version": "2.3.2",
+  "date": "2026-12-11",
+  "changes": [
+  "Loggen > Advent: wie alleen nog adventstijden heeft (en geen gewone log of doos) staat nu ook tussen de namen om aan te vinken."
+  ]},
  {"version": "2.3.1",
   "date": "2026-12-05",
   "changes": [

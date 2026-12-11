@@ -61,7 +61,7 @@
   const doosNaam = (e) => `${e.stukjes || "?"}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""} · ${PZ.eigenaar(e)}`;
   const vandaag = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const reqId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const personen = () => Object.keys(D.keer).concat(D.personen || []).filter((v, i, a) => a.indexOf(v) === i)
+  const personen = () => Object.keys(D.keer).concat(D.personen || [], (D.advent || []).map((a) => a.maker)).filter((v) => v).filter((v, i, a) => a.indexOf(v) === i)
     .sort((x, y) => (D.keer[y] || 0) - (D.keer[x] || 0) || x.localeCompare(y, "nl"));
 
   async function bewaar(pad, body) {
