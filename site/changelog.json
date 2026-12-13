@@ -1,4 +1,9 @@
 [
+ {"version": "2.3.3",
+  "date": "2026-12-13",
+  "changes": [
+  "Kraslot: de pagina erachter beweegt niet meer mee als je krast, en je hoeft minder te krassen voordat je ziet wat je hebt."
+  ]},
  {"version": "2.3.2",
   "date": "2026-12-11",
   "changes": [

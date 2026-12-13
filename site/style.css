@@ -767,6 +767,8 @@ small .puzzel-knop, i .puzzel-knop { font-style: inherit; }
 .kras-prijs { font-weight: 600; }
 .kras-badge { display: flex; justify-content: center; }
 .kras-laag { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; transition: opacity .5s; }
+html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: none; }
+.kras-dialoog { overscroll-behavior: contain; }
 .kras-laag.weg { opacity: 0; pointer-events: none; }
 .kras-voet { margin: 0; font-size: .85rem; }
 .kras-voet a, .kras-voet .link-btn { color: inherit; }

@@ -279,7 +279,7 @@
     "Niks gewonnen, maar wel weer een dag dichter bij Kerstmis.",
   ];
   const PRIJSDAGEN = 8;
-  const KRAS_GENOEG = 0.7; // the share that must be scratched away before the rest of the layer falls away
+  const KRAS_GENOEG = 0.45; // the share that must be scratched away before the rest of the layer falls away
 
   // a fixed random order from a seed (name + year): the same on every device, every time
   function rng(tekst) {
@@ -428,6 +428,11 @@
   }
 
   const wisselNaam = (naam) => `<button type="button" class="link-btn klein" id="niet-ik">Niet ${esc(naam)}?</button>`;
+  // the page behind the lot stays put while it is open (iOS ignores touch-action on its own)
+  const kd = $("kras-dialoog");
+  new MutationObserver(() => document.documentElement.classList.toggle("kras-open", kd.open)).observe(kd, { attributes: true, attributeFilter: ["open"] });
+  const laag = $("kras-laag");
+  ["touchstart", "touchmove"].forEach((t) => laag.addEventListener(t, (ev) => { if (ev.cancelable) ev.preventDefault(); }, { passive: false }));
   $("kras-dialoog").addEventListener("click", (ev) => {
     if (ev.target.closest("#niet-ik")) {
       opslag.set(IK_KEY, null);
@@ -437,7 +442,7 @@
     }
   });
 
-  // a scratch layer on a canvas: draw with a finger or the mouse, past half scratched the rest falls away
+  // a scratch layer on a canvas: draw with a finger or the mouse, past 45% scratched the rest falls away
   function krassen(klaar, goud) {
     const c = $("kras-laag"), veld = $("kras-veld");
     c.hidden = false;
