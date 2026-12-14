@@ -1,0 +1,291 @@
+/* Puzzullu — /stopwatch/: a big stopwatch for the phone, with one large Start / Pauze / Verder button.
+   It does not count ticks: it keeps the moment it started (localStorage pz-stopwatch), so the time stays right when
+   the screen goes off, the page is closed or the phone restarts. While it runs the screen is kept on (Wake Lock).
+   Klaar, then "Log je tijd" opens /loggen/ with the time (and day, name or box) filled in.
+   Two kinds: advent (a day of the calendar: ?soort=advent, default 1–24 December) and puzzel (?soort=puzzel, or
+   ?doos=<exemplaar id>&wie=Naam,Naam from the generator). "Tijd om te verslaan" shows times to beat while it runs. */
+(function () {
+  "use strict";
+
+  const { esc, tijd, data } = window.PZ;
+  const A = window.PZA, R = window.PZR;
+  const $ = (id) => document.getElementById(id);
+  const KEY = "pz-stopwatch";          // {ms, start, klaar, ctx}
+  const IK_KEY = "pz-stopwatch-ik";    // who does the advent day on this device (default: the kraslot's name)
+  const HOUD = 900;                    // ms to hold Opnieuw
+
+  const opslag = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* private window */ } },
+  };
+
+  // ---------------------------------------------------------------- state
+
+  const nieuw = () => ({ ms: 0, start: null, klaar: false });
+  let st = nieuw();
+  try { st = { ...nieuw(), ...JSON.parse(opslag.get(KEY) || "{}") }; } catch (e) { /* keep new */ }
+  const bewaar = () => opslag.set(KEY, JSON.stringify(st));
+  const verstreken = () => st.ms + (st.start ? Math.max(0, Date.now() - st.start) : 0);
+  const stand = () => (st.klaar ? "klaar" : st.start ? "loopt" : st.ms > 0 ? "pauze" : "nul");
+
+  // what is being timed: from the link, else what was timed last, else advent in December and a puzzle otherwise
+  const q = new URLSearchParams(location.search);
+  if (q.has("soort") || q.has("doos")) {
+    st.ctx = { soort: q.get("doos") ? "puzzel" : q.get("soort") === "advent" ? "advent" : "puzzel",
+      doos: q.get("doos") || null, wie: (q.get("wie") || "").split(",").map((x) => x.trim()).filter(Boolean) };
+    bewaar();
+    history.replaceState(null, "", location.pathname);
+  }
+  if (!st.ctx) st.ctx = { soort: A.vandaagDag() ? "advent" : "puzzel", doos: null, wie: [] };
+  const ctx = () => st.ctx;
+
+  // ---------------------------------------------------------------- the clock
+
+  // 4:12 under an hour, 1:04:12 from an hour; the tenth small after it
+  function toonTijd(ms) {
+    const sec = Math.floor(ms / 1000), tiende = Math.floor(ms / 100) % 10;
+    const t = sec < 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : tijd(sec);
+    return `${t}<small>,${tiende}</small>`;
+  }
+  const kort = (sec) => (sec < 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : tijd(sec));
+
+  let vorigeSec = -1;
+  function tik() {
+    const ms = verstreken();
+    $("sw-tijd").innerHTML = toonTijd(ms);
+    const sec = Math.floor(ms / 1000);
+    if (sec !== vorigeSec) {
+      vorigeSec = sec;
+      document.title = st.start ? `${kort(sec)} · Stopwatch` : "Stopwatch · Puzzullu";
+      tekenDoelen(sec);
+    }
+    if (st.start) requestAnimationFrame(tik);
+  }
+
+  const STATUS = { nul: "Druk op Start als je begint", loopt: "Loopt…", pauze: "Gepauzeerd", klaar: "Klaar! 🎉" };
+  const HOOFD = { nul: "Start", loopt: "Pauze", pauze: "Verder" };
+
+  function teken() {
+    const s = stand();
+    $("sw").dataset.stand = s;
+    $("sw-status").textContent = STATUS[s];
+    $("sw-hoofd").textContent = HOOFD[s] || "";
+    $("sw-hoofd").hidden = s === "klaar";
+    $("sw-rij").hidden = s !== "pauze";
+    $("sw-log").hidden = s !== "klaar";
+    $("sw-uitleg").hidden = s !== "pauze" && s !== "klaar";
+    if (s === "klaar") tekenLog();
+    vorigeSec = -1;
+    tik();
+    wakker();
+  }
+
+  const tril = () => { if (navigator.vibrate) navigator.vibrate(35); };
+
+  function hoofd() {
+    if (st.klaar) return;
+    if (st.start) { st.ms = verstreken(); st.start = null; }
+    else st.start = Date.now();
+    tril();
+    bewaar();
+    teken();
+  }
+  // act on the touch itself (no waiting for the finger to lift); a keyboard press comes as a click without a pointer
+  $("sw-hoofd").addEventListener("pointerdown", (ev) => { if (ev.button === 0) { ev.preventDefault(); hoofd(); } });
+  $("sw-hoofd").addEventListener("click", (ev) => { if (ev.detail === 0) hoofd(); });
+
+  $("sw-klaar").addEventListener("click", () => {
+    if (st.start || verstreken() < 1000) return;
+    st.klaar = true;
+    tril();
+    bewaar();
+    teken();
+  });
+
+  $("sw-verder").addEventListener("click", () => {
+    st.klaar = false;
+    st.start = Date.now();
+    tril();
+    bewaar();
+    teken();
+  });
+
+  // Opnieuw: hold it down (a ring fills up), so one wrong tap never loses a time
+  for (const knop of [$("sw-opnieuw"), $("sw-opnieuw2")]) {
+    let timer = null;
+    const los = () => { clearTimeout(timer); timer = null; knop.classList.remove("houd"); };
+    knop.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      knop.classList.add("houd");
+      timer = setTimeout(() => { los(); opnieuw(); }, HOUD);
+    });
+    for (const t of ["pointerup", "pointerleave", "pointercancel"]) knop.addEventListener(t, los);
+    knop.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    knop.addEventListener("click", (ev) => { if (ev.detail === 0 && confirm("De stopwatch op nul zetten?")) opnieuw(); });
+  }
+  function opnieuw() {
+    st = { ...nieuw(), ctx: st.ctx };
+    if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+    bewaar();
+    teken();
+  }
+
+  // another tab or window changed it
+  window.addEventListener("storage", (ev) => {
+    if (ev.key !== KEY) return;
+    try { st = { ...nieuw(), ...JSON.parse(ev.newValue || "{}") }; } catch (e) { st = nieuw(); }
+    if (!st.ctx) st.ctx = { soort: "puzzel", doos: null, wie: [] };
+    teken();
+  });
+
+  // ---------------------------------------------------------------- keep the screen on while it runs
+
+  let lock = null;
+  async function wakker() {
+    const nodig = !!st.start && document.visibilityState === "visible";
+    if (nodig && !lock) {
+      if (!("wakeLock" in navigator)) { $("sw-scherm").hidden = false; return; }
+      try {
+        lock = await navigator.wakeLock.request("screen");
+        lock.addEventListener("release", () => { lock = null; });
+        $("sw-scherm").hidden = true;
+      } catch (e) { $("sw-scherm").hidden = false; }
+    } else if (!nodig && lock) {
+      const l = lock; lock = null;
+      l.release().catch(() => {});
+    }
+    if (!st.start) $("sw-scherm").hidden = true;
+  }
+  // the lock ends when the page is hidden; ask again when it comes back (and redraw: time went on meanwhile)
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") teken(); else wakker(); });
+
+  // ---------------------------------------------------------------- tijd om te verslaan
+
+  let D = null, PD = null;
+  let doelen = [];   // [{naam, sec}]
+  let adv = null;    // advent: {J, dag, ik}
+  const GROEP = { 1: "solo", 2: "duo", 3: "met z'n drieën", 4: "team" };
+
+  const ik = () => opslag.get(IK_KEY) || opslag.get("pz-advent-ik") || "";
+
+  function bereken() {
+    doelen = [];
+    adv = null;
+    $("sw-wie").hidden = true;
+    if (!D) return;
+    const c = ctx();
+    if (c.soort === "advent") return berekenAdvent();
+    if (!c.doos || !PD) { $("sw-wat").textContent = "Stopwatch"; return; }
+    const e = PD.ex[c.doos], a = e && PD.afb[e.afbeelding];
+    if (!e || !a) { $("sw-wat").textContent = "Stopwatch"; return; }
+    const wie = c.wie || [];
+    $("sw-wat").innerHTML = `<b>${esc(R.naam(a))}</b> · ${e.stukjes || "?"} stukjes${wie.length ? ` · ${esc(wie.join(", "))}` : ""}`;
+    const versie = PD.getimed.filter((l) => l.versie === `${e.afbeelding}|${e.stukjes}`);
+    const snelst = (ls) => ls.reduce((b, l) => (!b || l.sec < b.sec ? l : b), null);
+    if (wie.length) {
+      const team = [...wie].sort((x, y) => x.localeCompare(y, "nl")).join("|");
+      const eigen = snelst(versie.filter((l) => l.team === team));
+      if (eigen) doelen.push({ naam: wie.length === 1 ? `${wie[0]} op deze puzzel` : "Jullie op deze puzzel", sec: eigen.sec });
+      const v = R.voorspel(PD, e.afbeelding, e.stukjes, wie);
+      if (v && !v.geen) doelen.push({ naam: "🔮 Voorspelling", sec: v.sec });
+      const zelfde = snelst(versie.filter((l) => l.makers.length === wie.length && l.team !== team));
+      if (zelfde) doelen.push({ naam: `Record ${GROEP[wie.length] || `met ${wie.length}`} (${zelfde.makers.join(", ")})`, sec: zelfde.sec });
+    }
+    const rec = snelst(versie);
+    if (rec && !doelen.some((d) => d.sec === rec.sec)) doelen.push({ naam: `Snelste ooit (${rec.makers.join(", ")})`, sec: rec.sec });
+    doelen.sort((x, y) => x.sec - y.sec); // the fastest first: those go by first while it runs
+  }
+
+  function berekenAdvent() {
+    const K = A.jaren(D), jaar = new Date().getFullYear();
+    const J = K.lijst.find((x) => x.jaar === jaar) || null;
+    if (!J) { $("sw-wat").textContent = "Adventskalender"; return; }
+    // who: the names with a day time this year, plus this device's own name
+    const namen = [...new Set(J.rijen.map((r) => r.maker).concat(J.dozen.flatMap((e) => e.eigenaren)).concat(ik() ? [ik()] : []))]
+      .sort((x, y) => x.localeCompare(y, "nl"));
+    const naam = namen.find((n) => n.toLowerCase() === ik().toLowerCase()) || "";
+    $("sw-wie").innerHTML = namen.map((n) => `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${n === naam}">${esc(n)}</button>`).join("");
+    $("sw-wie").hidden = !namen.length;
+    // the day: today, or when that is done already the first day not done (as Loggen > Advent does)
+    const klaar = new Set(J.rijen.filter((r) => r.maker === naam).map((r) => r.dag));
+    const alles = klaar.size >= A.DAGEN;
+    const vandaag = A.vandaagDag();
+    const dag = alles ? vandaag || 1 : vandaag && !klaar.has(vandaag) ? vandaag
+      : Array.from({ length: A.DAGEN }, (_, i) => i + 1).find((d) => !klaar.has(d)) || A.DAGEN;
+    adv = { J, dag, ik: naam };
+    $("sw-wat").innerHTML = `<b>Advent ${dag} december</b>${naam ? ` · ${esc(naam)}` : ' · <span class="muted">wie legt?</span>'}`;
+    const stand = A.jaarStand(J), m = naam && stand.mensen.find((x) => x.naam === naam);
+    if (m && m.gem != null) doelen.push({ naam: "Jouw gemiddelde", sec: Math.round(m.gem) });
+    const vandaagRijen = J.rijen.filter((r) => r.dag === dag && r.sec != null && r.maker !== naam).sort((x, y) => x.sec - y.sec);
+    if (vandaagRijen.length) doelen.push({ naam: `Snelste op ${dag} dec (${vandaagRijen[0].maker})`, sec: vandaagRijen[0].sec });
+    if (m) {
+      const best = [...m.dagen.values()].filter((r) => r.sec != null).sort((x, y) => x.sec - y.sec)[0];
+      if (best && m.n > 1) doelen.push({ naam: "Jouw snelste dag", sec: best.sec });
+    }
+    doelen.sort((x, y) => x.sec - y.sec);
+  }
+
+  $("sw-wie").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".chip");
+    if (!b) return;
+    opslag.set(IK_KEY, b.dataset.v);
+    bereken();
+    vorigeSec = -1;
+    tik();
+    if (st.klaar) tekenLog();
+  });
+
+  // each time to beat: how much is left ("nog 1:05"), or by how much it is past ("+0:12"), or ✓ beaten when Klaar
+  function tekenDoelen(sec) {
+    const ul = $("sw-doelen");
+    ul.hidden = !doelen.length;
+    if (!doelen.length) return;
+    ul.innerHTML = `<li class="sw-doelen-kop">Tijd om te verslaan</li>` + doelen.map((d) => {
+      const over = d.sec - sec;
+      const nog = st.klaar
+        ? (sec < d.sec ? `<b class="gehaald">✓ ${kort(d.sec - sec)} sneller</b>` : sec === d.sec ? "precies gelijk" : `${kort(sec - d.sec)} langzamer`)
+        : stand() === "nul" ? ""
+        : over > 0 ? `nog ${kort(over)}` : over === 0 ? "nu!" : `+${kort(-over)}`;
+      return `<li class="${!st.klaar && over < 0 ? "voorbij" : ""}"><span>${esc(d.naam)}</span> <b class="t">${kort(d.sec)}</b> <span class="nog">${nog}</span></li>`;
+    }).join("");
+  }
+
+  // ---------------------------------------------------------------- after Klaar: log it
+
+  function tekenLog() {
+    const sec = Math.floor(verstreken() / 1000), c = ctx();
+    const advLink = () => {
+      const p = new URLSearchParams({ tab: "advent", tijd: sec, sw: 1 });
+      if (adv && adv.ik) p.set("naam", adv.ik);
+      if (adv) p.set("dag", adv.dag);
+      return `/loggen/?${p}`;
+    };
+    const puzLink = () => {
+      const p = new URLSearchParams({ tijd: sec, sw: 1 });
+      if (c.doos) p.set("doos", c.doos);
+      if (c.wie && c.wie.length) p.set("makers", c.wie.join(","));
+      return `/loggen/?${p}`;
+    };
+    const isAdv = c.soort === "advent";
+    $("sw-log-knop").href = isAdv ? advLink() : puzLink();
+    $("sw-log-knop").textContent = isAdv ? "Log als adventsdag" : "Log je tijd";
+    // the other kind as a small link: a puzzle when timing advent, advent in December when timing a loose puzzle
+    const ander = isAdv ? true : !c.doos && A.vandaagDag() > 0;
+    $("sw-log-ander").hidden = !ander;
+    if (ander) {
+      $("sw-log-ander").href = isAdv ? puzLink() : advLink();
+      $("sw-log-ander").textContent = isAdv ? "of log het als gewone puzzel" : "of log het als adventsdag";
+    }
+  }
+
+  // ---------------------------------------------------------------- start
+
+  teken();
+  data().then((d) => {
+    D = d;
+    PD = R ? R.voorbereiden(d) : null;
+    bereken();
+    teken();
+  }).catch(() => { /* no data: the stopwatch works anyway, only without times to beat */ });
+})();

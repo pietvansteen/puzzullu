@@ -154,6 +154,7 @@
     $("kies").textContent = "Nog een keer";
     $("wie-legt").hidden = true;
     $("naar-loggen").hidden = true;
+    $("naar-sw").hidden = true;
     const klaar = () => {
       $("uitslag").innerHTML = kaart(e);
       $("uitslag").classList.remove("schud");
@@ -161,6 +162,7 @@
       // nobody chosen yet: start with the names of "nog niet gemaakt door", they will probably do it
       if (!st.wie.length && st.niet.length) { st.wie = [...st.niet]; bewaar(); }
       tekenWie();
+      $("naar-sw").hidden = false;
       if (admin.get()) {
         $("naar-loggen").href = `/loggen/?doos=${encodeURIComponent(e.id)}`;
         $("naar-loggen").hidden = false;
@@ -191,6 +193,7 @@
     $("wie-chips").innerHTML = (st.alleWie ? D.makers : vaak).map((m) => `<button type="button" class="chip" data-v="${esc(m)}" aria-pressed="${st.wie.includes(m)}">${esc(m)}</button>`).join("")
       + (rest ? `<button type="button" class="chip meer" data-meer>${st.alleWie ? "Minder namen" : `Meer namen (${rest})`}</button>` : "");
     const e = vorige, p = $("g-voorspelling");
+    if (e) $("naar-sw").href = `/stopwatch/?doos=${encodeURIComponent(e.id)}${st.wie.length ? `&wie=${encodeURIComponent(st.wie.join(","))}` : ""}`;
     const v = e && st.wie.length && window.PZR ? window.PZR.voorspel(PD, e.afbeelding, e.stukjes, st.wie) : null;
     p.hidden = false;
     p.innerHTML = !st.wie.length ? '<span class="muted">Tik hierboven op wie hem gaat leggen, dan zie je hoe lang dat ongeveer duurt.</span>' : v && v.geen ? `<span class="muted">🔮 ${window.PZR.voorspelUitleg(v, st.wie, e.stukjes)}</span>`

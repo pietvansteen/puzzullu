@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1f3f">
+<style>html { background: #0f1f3f; color-scheme: dark; }</style>
+<title>Stopwatch · Puzzullu</title>
+<meta name="description" content="Een grote stopwatch voor op je telefoon, die doorloopt als je scherm uitgaat. Na afloop log je je tijd meteen.">
+<link rel="icon" href="/logo.svg?v=2.4.0-35221a" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Puzzullu">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/style.css?v=2.4.0-35221a">
+</head>
+<body class="sw-pagina">
+<header class="wrap top">
+  <a class="brand" href="/" aria-label="Puzzullu, overzicht">
+    <img src="/logo.svg?v=2.4.0-35221a" width="44" height="44" alt="">
+    <span>Puzzullu</span>
+  </a>
+  <nav class="nav" aria-label="Pagina's">
+    <a href="/">Overzicht</a>
+    <a href="/statistieken/">Statistieken</a>
+    <a href="/generator/">Generator</a>
+  </nav>
+</header>
+
+<main class="wrap sw" id="sw" data-stand="nul">
+  <div class="sw-kop">
+    <p class="sw-wat" id="sw-wat">Stopwatch</p>
+    <div class="chips sw-wie" id="sw-wie" role="group" aria-label="Wie legt?" hidden></div>
+  </div>
+
+  <div class="sw-klok" aria-live="off">
+    <p class="sw-tijd" id="sw-tijd" role="timer" aria-label="Verstreken tijd">0:00<small>,0</small></p>
+    <p class="sw-status" id="sw-status">Druk op Start als je begint</p>
+    <ul class="sw-doelen" id="sw-doelen" aria-label="Tijd om te verslaan" hidden></ul>
+    <p class="muted klein sw-scherm" id="sw-scherm" hidden>Je scherm kan op dit toestel op zwart gaan. Geen zorgen: de tijd loopt gewoon door, ook als je de pagina sluit.</p>
+  </div>
+
+  <div class="sw-knoppen">
+    <!-- while timing: one big button. Klaar and Opnieuw only show when paused -->
+    <button type="button" class="sw-hoofd" id="sw-hoofd">Start</button>
+    <div class="sw-rij" id="sw-rij" hidden>
+      <button type="button" class="knop sw-klaar" id="sw-klaar">Klaar ✓</button>
+      <button type="button" class="sw-opnieuw" id="sw-opnieuw"><span>Opnieuw</span></button>
+    </div>
+    <!-- after Klaar: log the time -->
+    <div class="sw-log" id="sw-log" hidden>
+      <a class="sw-hoofd log" id="sw-log-knop" href="/loggen/">Log je tijd</a>
+      <a class="sw-ander" id="sw-log-ander" href="/loggen/" hidden></a>
+      <div class="sw-rij">
+        <button type="button" class="knop tweede" id="sw-verder">Toch verder</button>
+        <button type="button" class="sw-opnieuw" id="sw-opnieuw2"><span>Opnieuw</span></button>
+      </div>
+    </div>
+    <p class="muted klein sw-uitleg" id="sw-uitleg" hidden>Houd <b>Opnieuw</b> even ingedrukt om de stopwatch op nul te zetten. Zo ben je je tijd niet kwijt door één verkeerde tik.</p>
+  </div>
+</main>
+
+<footer class="wrap"><span>Puzzullu</span> <a class="version" href="/wat-is-nieuw/">v2.4.0 · Wat is nieuw</a></footer>
+<script src="/shared.js?v=2.4.0-35221a"></script>
+<script src="/rekenen.js?v=2.4.0-35221a"></script>
+<script src="/advent/kalender.js?v=2.4.0-35221a"></script>
+<script src="/stopwatch/stopwatch.js?v=2.4.0-35221a"></script>
+</body>
+</html>

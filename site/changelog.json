@@ -1,4 +1,13 @@
 [
+ {"version": "2.4.0",
+  "date": "2026-12-14",
+  "changes": [
+  "Nieuw: een [stopwatch](/stopwatch/) voor op je telefoon, met grote cijfers en één grote knop voor start en pauze. De tijd loopt door als je scherm uitgaat of je de pagina sluit, en zolang hij loopt blijft je scherm aan.",
+  "Op nul zetten doe je door Opnieuw even ingedrukt te houden, zodat je je tijd niet kwijtraakt door één verkeerde tik.",
+  "Tijd om te verslaan: onder de stopwatch zie je hoe lang je nog hebt tot je gemiddelde dagtijd en de snelste tijd van die adventsdag. Bij een puzzel uit de generator zijn dat de snelste tijden en de voorspelling.",
+  "Druk je op Klaar, dan log je je tijd meteen: Loggen gaat open met de tijd al ingevuld, bij een adventsdag ook met je naam en het vakje.",
+  "De stopwatch start je vanaf de adventspagina, de generator en bij Loggen naast de tijd."
+  ]},
  {"version": "2.3.3",
   "date": "2026-12-13",
   "changes": [

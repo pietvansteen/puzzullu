@@ -30,6 +30,7 @@
     tekenVideos();
     tekenLaatste();
     vanGenerator();
+    vanStopwatch();
   }
 
   function toonLogin(fout) {
@@ -149,7 +150,20 @@
     };
     $(knopId).addEventListener("click", voegToe);
     $(nieuwId).addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); voegToe(); } });
-    return { teken, gekozen: () => [...gekozen], leeg: () => { gekozen.clear(); teken(); bijWijzig(); } };
+    // choose these names (from a link), adding names not known yet
+    const zet = (namen) => {
+      gekozen.clear();
+      for (const n of namen) {
+        const bekend = personen().find((p) => p.toLowerCase() === n.toLowerCase());
+        if (!bekend) (D.personen = D.personen || []).push(n);
+        gekozen.add(bekend || n);
+        if (enkel) break;
+      }
+      alle = alle || [...gekozen].some((n) => !((D.keer[n] || 0) > VAAK) && !eerst().has(n));
+      teken();
+      bijWijzig();
+    };
+    return { teken, zet, gekozen: () => [...gekozen], leeg: () => { gekozen.clear(); teken(); bijWijzig(); } };
   }
 
   // ---------------------------------------------------------------- A. a time
@@ -254,6 +268,39 @@
     if (r) { r.checked = true; kiesDoos(e); }
   }
 
+  // from the stopwatch: /loggen/?tijd=<seconds>[&tab=advent&naam=..&dag=..][&doos=..&makers=a,b]&sw=1 fills in the time.
+  // After saving that time the stopwatch is set back to zero (it was only kept for this)
+  let vanSw = false;
+  function vanStopwatch() {
+    const q = new URLSearchParams(location.search);
+    const sec = Number(q.get("tijd"));
+    if (!q.has("tijd") || !Number.isInteger(sec) || sec <= 0) return;
+    vanSw = q.get("sw") === "1";
+    const u = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+    if (q.get("tab") === "advent") {
+      document.querySelector('.tabs [data-tab="advent"]').click();
+      advent.vanLink(q.get("naam"), Number(q.get("dag")) || 0);
+      $("a-m").value = Math.floor(sec / 60);
+      $("a-s").value = s;
+    } else {
+      $("t-u").value = u || "";
+      $("t-m").value = m;
+      $("t-s").value = s;
+      const namen = (q.get("makers") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (namen.length) makers.zet(namen);
+    }
+    history.replaceState(null, "", location.pathname);
+  }
+  // the stopwatch's time is logged: set it back to zero, only when it still holds that same time
+  function swGelogd() {
+    if (!vanSw) return;
+    vanSw = false;
+    try {
+      const st = JSON.parse(localStorage.getItem("pz-stopwatch") || "null");
+      if (st && st.klaar) localStorage.setItem("pz-stopwatch", JSON.stringify({ ms: 0, start: null, klaar: false, ctx: st.ctx }));
+    } catch (e) { /* private window */ }
+  }
+
   const missendTekst = (e) => (e.missend == null ? ' <span class="min">(−?)</span>' : e.missend ? ` <span class="min">(−${e.missend})</span>` : "");
 
   $("tijd-dozen").addEventListener("change", (ev) => {
@@ -328,6 +375,7 @@
         missend: body.compleet === "ja" ? 0 : mist, gefilmd: body.gefilmd, video: "",
         ingevoerd: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) };
       feest(nieuw, tijdDoos, tijdAfb);
+      swGelogd();
       D.logs.push(nieuw);
       PD = null;
       for (const m of nieuw.makers) D.keer[m] = (D.keer[m] || 0) + 1;
@@ -492,6 +540,12 @@
       $("adv-datum-hint").textContent = `(de dag dat het vakje van ${gekozenDag} december gelegd is)`;
     }
     $("adv-datum").addEventListener("input", () => { datumZelf = true; });
+
+    // from the stopwatch: this name and, when not done yet, this day
+    function vanLink(naam, dag) {
+      if (naam) wie.zet([naam]);
+      if (dag && !mijnDagen().has(dag)) { gekozenDag = dag; tekenDagen(); zetDatum(); }
+    }
     $("adv-jaren").addEventListener("click", (ev) => {
       const b = ev.target.closest(".chip[data-jaar]");
       if (!b) return;
@@ -541,6 +595,7 @@
           tekenLaatste();
         }
         adventFeest(naam, dag, sec, r);
+        swGelogd();
         for (const id of ["a-m", "a-s"]) $(id).value = "";
         teken();
       } catch (e) {
@@ -572,7 +627,7 @@
       $("feest").showModal();
     }
 
-    return { teken };
+    return { teken, vanLink };
   })();
 
   // ---------------------------------------------------------------- B. boxes
