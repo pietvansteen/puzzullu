@@ -103,6 +103,7 @@
   function kiesJaar(j) {
     J = K.lijst.find((x) => x.jaar === j) || K.lijst[0];
     keuze = {};
+    $("naar-sw").href = `/stopwatch/?soort=advent&jaar=${J.jaar}`; // the stopwatch for the calendar shown
     tekenJaren();
     tekenTabel();
   }

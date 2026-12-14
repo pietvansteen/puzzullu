@@ -279,7 +279,7 @@
     const u = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
     if (q.get("tab") === "advent") {
       document.querySelector('.tabs [data-tab="advent"]').click();
-      advent.vanLink(q.get("naam"), Number(q.get("dag")) || 0);
+      advent.vanLink(q.get("naam"), Number(q.get("dag")) || 0, Number(q.get("jaar")) || 0);
       $("a-m").value = Math.floor(sec / 60);
       $("a-s").value = s;
     } else {
@@ -493,6 +493,7 @@
       else J = K.lijst.find((x) => x.jaar === J.jaar);
       $("adv-jaren").innerHTML = K.lijst.map((x) => `<button type="button" class="chip" data-jaar="${x.jaar}" aria-pressed="${J && x.jaar === J.jaar}">${x.jaar}</button>`).join("")
         || '<span class="muted">Er is nog geen adventskalender in de collectie. Voeg eerst een doos toe bij Dozen.</span>';
+      stopwatchLink();
       wie.teken();
       kiesWie();
     }
@@ -542,18 +543,26 @@
     $("adv-datum").addEventListener("input", () => { datumZelf = true; });
 
     // from the stopwatch: this name and, when not done yet, this day
-    function vanLink(naam, dag) {
+    function vanLink(naam, dag, jaar) {
+      const kal = jaar && K && K.lijst.find((x) => x.jaar === jaar);
+      if (kal && kal !== J) kiesJaar(kal);
       if (naam) wie.zet([naam]);
       if (dag && !mijnDagen().has(dag)) { gekozenDag = dag; tekenDagen(); zetDatum(); }
     }
     $("adv-jaren").addEventListener("click", (ev) => {
       const b = ev.target.closest(".chip[data-jaar]");
       if (!b) return;
-      J = K.lijst.find((x) => x.jaar === +b.dataset.jaar);
-      for (const x of $("adv-jaren").querySelectorAll(".chip")) x.setAttribute("aria-pressed", x === b);
+      kiesJaar(K.lijst.find((x) => x.jaar === +b.dataset.jaar));
+    });
+    function kiesJaar(kal) {
+      J = kal;
+      for (const x of $("adv-jaren").querySelectorAll(".chip")) x.setAttribute("aria-pressed", String(+x.dataset.jaar === J.jaar));
+      stopwatchLink();
       wie.teken();
       kiesWie();
-    });
+    }
+    // the stopwatch for the calendar chosen here
+    const stopwatchLink = () => { $("adv-naar-sw").href = `/stopwatch/?soort=advent${J ? `&jaar=${J.jaar}` : ""}`; };
 
     $("p-advent").addEventListener("submit", async (ev) => {
       ev.preventDefault();

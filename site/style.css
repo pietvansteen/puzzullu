@@ -923,4 +923,8 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
 .sw-dag-knop { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .sw-dag-knop[aria-expanded="true"] { border-color: var(--accent); }
 .sw-dag-knop .pijl { color: var(--accent); }
-.sw-dagen { margin: 4px auto 10px; }
+.sw-dagen { margin: 4px auto 10px; max-width: 340px; }
+.sw-jaren { justify-content: center; margin-bottom: 8px; }
+.sw-log { display: flex; flex-direction: column; gap: 12px; }
+/* while timing the names make way for the big button (they come back when paused at zero or Klaar) */
+.sw[data-stand="loopt"] .sw-wie:not(.kies), .sw[data-stand="pauze"] .sw-wie:not(.kies) { display: none; }

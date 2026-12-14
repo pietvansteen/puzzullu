@@ -33,6 +33,8 @@
   if (q.has("soort") || q.has("doos")) {
     st.ctx = { soort: q.get("doos") ? "puzzel" : q.get("soort") === "advent" ? "advent" : "puzzel",
       doos: q.get("doos") || null, wie: (q.get("wie") || "").split(",").map((x) => x.trim()).filter(Boolean) };
+    // the calendar's year (the advent page and Loggen send the year shown there); like a chosen day, for today only
+    if (Number(q.get("jaar"))) Object.assign(st.ctx, { jaar: Number(q.get("jaar")), jaarOp: A.vandaagIso() });
     bewaar();
     history.replaceState(null, "", location.pathname);
   }
@@ -202,8 +204,9 @@
   }
 
   function berekenAdvent() {
-    const K = A.jaren(D), jaar = new Date().getFullYear();
-    const J = K.lijst.find((x) => x.jaar === jaar) || null;
+    const K = A.jaren(D), ditJaar = new Date().getFullYear(), c = ctx();
+    const gekozen = c.jaar && c.jaarOp === A.vandaagIso() ? c.jaar : 0;
+    const J = K.lijst.find((x) => x.jaar === gekozen) || K.lijst.find((x) => x.jaar === ditJaar) || K.lijst[0] || null;
     if (!J) { $("sw-wat").textContent = "Adventskalender"; return; }
     // who: the names with a day time this year, plus this device's own name
     const namen = [...new Set(J.rijen.map((r) => r.maker).concat(J.dozen.flatMap((e) => e.eigenaren)).concat(ik() ? [ik()] : []))]
@@ -211,21 +214,23 @@
     const naam = namen.find((n) => n.toLowerCase() === ik().toLowerCase()) || "";
     $("sw-wie").innerHTML = namen.map((n) => `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${n === naam}">${esc(n)}</button>`).join("");
     $("sw-wie").hidden = !namen.length;
+    $("sw-wie").classList.toggle("kies", !naam); // nobody chosen yet: the names stay in view, also while it runs
     // the day: today, or when that is done already the first day not done (as Loggen > Advent does)
     // the days this person did in their newest run; with all 24 the next day starts a new run (as Loggen does)
     let klaar = new Set(J.rijen.filter((r) => r.maker === naam).map((r) => r.dag));
     if (klaar.size >= A.DAGEN) klaar = new Set();
-    const vandaag = A.vandaagDag();
+    const vandaag = J.jaar === ditJaar ? A.vandaagDag() : 0; // a calendar of another year: the first day not done
     const auto = vandaag && !klaar.has(vandaag) ? vandaag
       : Array.from({ length: A.DAGEN }, (_, i) => i + 1).find((d) => !klaar.has(d)) || A.DAGEN;
     // a day chosen by hand counts for today only, and only while this person has not done it
-    const c = ctx();
-    const dag = c.dag && c.dagOp === A.vandaagIso() && !klaar.has(c.dag) ? c.dag : auto;
+    const dag = c.dag && c.dagOp === A.vandaagIso() && c.dagJaar === J.jaar && !klaar.has(c.dag) ? c.dag : auto;
     adv = { J, dag, ik: naam };
     $("sw-wat").innerHTML = `<button type="button" class="sw-dag-knop" id="sw-dag-knop" aria-expanded="${!$("sw-dagen").hidden}" aria-controls="sw-dagen">`
-      + `<b>Advent ${dag} december</b> <span class="pijl" aria-hidden="true">▾</span></button>`
+      + `<b>Advent ${J.jaar} · ${dag} december</b> <span class="pijl" aria-hidden="true">▾</span></button>`
       + (naam ? ` · ${esc(naam)}` : ' · <span class="muted">wie legt?</span>');
-    $("sw-dagen").innerHTML = Array.from({ length: A.DAGEN }, (_, i) => i + 1).map((d) =>
+    $("sw-jaren").innerHTML = K.lijst.length > 1
+      ? K.lijst.map((x) => `<button type="button" class="chip" data-jaar="${x.jaar}" aria-pressed="${x.jaar === J.jaar}">${x.jaar}</button>`).join("") : "";
+    $("sw-vakjes").innerHTML = Array.from({ length: A.DAGEN }, (_, i) => i + 1).map((d) =>
       `<button type="button" class="adv-vakje${klaar.has(d) ? " klaar" : ""}" data-dag="${d}" aria-pressed="${d === dag}"`
       + ` title="${d} december${klaar.has(d) ? ", al gelogd" : ""}"${klaar.has(d) ? " disabled" : ""}>${d}</button>`).join("");
     const stand = A.jaarStand(J), m = naam && stand.mensen.find((x) => x.naam === naam);
@@ -247,9 +252,15 @@
     $("sw-dag-knop").setAttribute("aria-expanded", String(!$("sw-dagen").hidden));
   });
   $("sw-dagen").addEventListener("click", (ev) => {
+    const j = ev.target.closest(".chip[data-jaar]");
+    if (j) { // another calendar: its first day not done (or today in this year's), the doors stay open
+      st.ctx = { ...ctx(), jaar: +j.dataset.jaar, jaarOp: A.vandaagIso(), dag: null };
+      bewaar();
+      return herteken();
+    }
     const b = ev.target.closest(".adv-vakje");
     if (!b || b.disabled) return;
-    st.ctx = { ...ctx(), dag: +b.dataset.dag, dagOp: A.vandaagIso() };
+    st.ctx = { ...ctx(), dag: +b.dataset.dag, dagOp: A.vandaagIso(), dagJaar: adv && adv.J.jaar };
     bewaar();
     $("sw-dagen").hidden = true;
     herteken();
@@ -287,7 +298,7 @@
     const advLink = () => {
       const p = new URLSearchParams({ tab: "advent", tijd: sec, sw: 1 });
       if (adv && adv.ik) p.set("naam", adv.ik);
-      if (adv) p.set("dag", adv.dag);
+      if (adv) { p.set("dag", adv.dag); p.set("jaar", adv.J.jaar); }
       return `/loggen/?${p}`;
     };
     const puzLink = () => {
@@ -299,12 +310,12 @@
     const isAdv = c.soort === "advent";
     $("sw-log-knop").href = isAdv ? advLink() : puzLink();
     $("sw-log-knop").textContent = isAdv ? "Log als adventsdag" : "Log je tijd";
-    // the other kind as a small link: a puzzle when timing advent, advent in December when timing a loose puzzle
-    const ander = isAdv ? true : !c.doos && A.vandaagDag() > 0;
+    // a loose puzzle timed in December may have been an advent day after all; an advent day is never a puzzle log
+    const ander = !isAdv && !c.doos && A.vandaagDag() > 0;
     $("sw-log-ander").hidden = !ander;
     if (ander) {
-      $("sw-log-ander").href = isAdv ? puzLink() : advLink();
-      $("sw-log-ander").textContent = isAdv ? "of log het als gewone puzzel" : "of log het als adventsdag";
+      $("sw-log-ander").href = advLink();
+      $("sw-log-ander").textContent = "of log het als adventsdag";
     }
   }
 

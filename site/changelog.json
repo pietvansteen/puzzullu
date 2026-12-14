@@ -1,4 +1,11 @@
 [
+ {"version": "2.4.2",
+  "date": "2026-12-14",
+  "changes": [
+  "Stopwatch bij advent: hij kijkt nu naar de kalender van het jaar dat je op de adventspagina (of bij Loggen) gekozen had. Bovenaan staat welk jaar, en als je op de dag tikt kun je ook een ander jaar kiezen. Het loggen gaat dan ook over dat jaar.",
+  "Stopwatch: na een adventsdag staat er geen knop meer om de tijd als gewone puzzel te loggen.",
+  "Stopwatch: terwijl de tijd loopt verdwijnen de namen even, zodat de grote knop altijd helemaal in beeld staat."
+  ]},
  {"version": "2.4.1",
   "date": "2026-12-14",
   "changes": [
