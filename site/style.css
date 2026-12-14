@@ -844,12 +844,14 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
 .sw-klok { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .sw-tijd {
   margin: 0;
-  font: 600 min(25vw, 34svh, 11rem)/1 var(--f-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.02em;
+  font: 600 min(30vw, 40svh, 14rem)/1 var(--f-display);
   white-space: nowrap;
 }
-.sw-tijd small { font-size: .38em; color: var(--muted); margin-left: .04em; }
+/* fixed-width cells: the time never shifts when a digit changes (Fredoka has no tabular figures) */
+.sw-tijd .c { display: inline-block; width: .6em; text-align: center; }
+.sw-tijd .p { display: inline-block; width: .25em; text-align: center; }
+.sw-tijd.lang { font-size: min(23vw, 34svh, 11rem); }
+.sw-tijd small { font-size: .38em; color: var(--muted); }
 .sw-status { margin: 6px 0 0; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .85rem; }
 .sw[data-stand="loopt"] .sw-status { color: #7fe0a0; }
 .sw[data-stand="pauze"] .sw-status, .sw[data-stand="pauze"] .sw-tijd { color: var(--accent); }
@@ -909,7 +911,8 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
   .sw-kop { width: 100%; }
   .sw-klok { flex: 1 1 55%; }
   .sw-knoppen { flex: 1 1 35%; }
-  .sw-tijd { font-size: min(16vw, 40svh); }
+  .sw-tijd { font-size: min(18vw, 48svh); }
+  .sw-tijd.lang { font-size: min(12vw, 40svh); }
   .sw-hoofd { min-height: 38svh; }
 }
 
@@ -917,3 +920,7 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
 .naar-sw { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .klein-link { margin-left: 8px; font: 600 .85rem/1 var(--f-body); }
 .sw[data-stand="pauze"] .sw-hoofd { min-height: max(90px, 15svh); }
+.sw-dag-knop { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.sw-dag-knop[aria-expanded="true"] { border-color: var(--accent); }
+.sw-dag-knop .pijl { color: var(--accent); }
+.sw-dagen { margin: 4px auto 10px; }

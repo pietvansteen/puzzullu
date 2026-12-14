@@ -1,4 +1,10 @@
 [
+ {"version": "2.4.1",
+  "date": "2026-12-14",
+  "changes": [
+  "Stopwatch: de cijfers staan nu stil op hun plek in plaats van mee te schuiven als de tijd verspringt, en de tijd is groter.",
+  "Stopwatch bij advent: tik op de dag bovenaan (bijvoorbeeld \u201cAdvent 14 december\u201d) om een andere dag van de kalender te kiezen. De tijd om te verslaan en het loggen gaan dan over die dag."
+  ]},
  {"version": "2.4.0",
   "date": "2026-12-14",
   "changes": [

@@ -41,11 +41,14 @@
 
   // ---------------------------------------------------------------- the clock
 
-  // 4:12 under an hour, 1:04:12 from an hour; the tenth small after it
+  // 4:12 under an hour, 1:04:12 from an hour; the tenth small after it. Always rounded down (2:33,9 is 2:33).
+  // Every character in a cell of its own fixed width, so the digits never shift when they change
+  const cellen = (t) => [...t].map((c) => `<span class="${/\d/.test(c) ? "c" : "p"}">${c}</span>`).join("");
   function toonTijd(ms) {
     const sec = Math.floor(ms / 1000), tiende = Math.floor(ms / 100) % 10;
     const t = sec < 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : tijd(sec);
-    return `${t}<small>,${tiende}</small>`;
+    $("sw-tijd").classList.toggle("lang", t.length > 5);
+    return `${cellen(t)}<small>${cellen(`,${tiende}`)}</small>`;
   }
   const kort = (sec) => (sec < 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : tijd(sec));
 
@@ -173,6 +176,7 @@
     doelen = [];
     adv = null;
     $("sw-wie").hidden = true;
+    if (ctx().soort !== "advent") $("sw-dagen").hidden = true;
     if (!D) return;
     const c = ctx();
     if (c.soort === "advent") return berekenAdvent();
@@ -208,13 +212,22 @@
     $("sw-wie").innerHTML = namen.map((n) => `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${n === naam}">${esc(n)}</button>`).join("");
     $("sw-wie").hidden = !namen.length;
     // the day: today, or when that is done already the first day not done (as Loggen > Advent does)
-    const klaar = new Set(J.rijen.filter((r) => r.maker === naam).map((r) => r.dag));
-    const alles = klaar.size >= A.DAGEN;
+    // the days this person did in their newest run; with all 24 the next day starts a new run (as Loggen does)
+    let klaar = new Set(J.rijen.filter((r) => r.maker === naam).map((r) => r.dag));
+    if (klaar.size >= A.DAGEN) klaar = new Set();
     const vandaag = A.vandaagDag();
-    const dag = alles ? vandaag || 1 : vandaag && !klaar.has(vandaag) ? vandaag
+    const auto = vandaag && !klaar.has(vandaag) ? vandaag
       : Array.from({ length: A.DAGEN }, (_, i) => i + 1).find((d) => !klaar.has(d)) || A.DAGEN;
+    // a day chosen by hand counts for today only, and only while this person has not done it
+    const c = ctx();
+    const dag = c.dag && c.dagOp === A.vandaagIso() && !klaar.has(c.dag) ? c.dag : auto;
     adv = { J, dag, ik: naam };
-    $("sw-wat").innerHTML = `<b>Advent ${dag} december</b>${naam ? ` · ${esc(naam)}` : ' · <span class="muted">wie legt?</span>'}`;
+    $("sw-wat").innerHTML = `<button type="button" class="sw-dag-knop" id="sw-dag-knop" aria-expanded="${!$("sw-dagen").hidden}" aria-controls="sw-dagen">`
+      + `<b>Advent ${dag} december</b> <span class="pijl" aria-hidden="true">▾</span></button>`
+      + (naam ? ` · ${esc(naam)}` : ' · <span class="muted">wie legt?</span>');
+    $("sw-dagen").innerHTML = Array.from({ length: A.DAGEN }, (_, i) => i + 1).map((d) =>
+      `<button type="button" class="adv-vakje${klaar.has(d) ? " klaar" : ""}" data-dag="${d}" aria-pressed="${d === dag}"`
+      + ` title="${d} december${klaar.has(d) ? ", al gelogd" : ""}"${klaar.has(d) ? " disabled" : ""}>${d}</button>`).join("");
     const stand = A.jaarStand(J), m = naam && stand.mensen.find((x) => x.naam === naam);
     if (m && m.gem != null) doelen.push({ naam: "Jouw gemiddelde", sec: Math.round(m.gem) });
     const vandaagRijen = J.rijen.filter((r) => r.dag === dag && r.sec != null && r.maker !== naam).sort((x, y) => x.sec - y.sec);
@@ -225,6 +238,22 @@
     }
     doelen.sort((x, y) => x.sec - y.sec);
   }
+
+  // the day: tap "Advent 14 december" for the 24 little doors, the ones done already ticked off
+  const herteken = () => { bereken(); vorigeSec = -1; tik(); if (st.klaar) tekenLog(); };
+  $("sw-wat").addEventListener("click", (ev) => {
+    if (!ev.target.closest("#sw-dag-knop")) return;
+    $("sw-dagen").hidden = !$("sw-dagen").hidden;
+    $("sw-dag-knop").setAttribute("aria-expanded", String(!$("sw-dagen").hidden));
+  });
+  $("sw-dagen").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".adv-vakje");
+    if (!b || b.disabled) return;
+    st.ctx = { ...ctx(), dag: +b.dataset.dag, dagOp: A.vandaagIso() };
+    bewaar();
+    $("sw-dagen").hidden = true;
+    herteken();
+  });
 
   $("sw-wie").addEventListener("click", (ev) => {
     const b = ev.target.closest(".chip");
