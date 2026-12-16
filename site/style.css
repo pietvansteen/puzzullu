@@ -928,3 +928,12 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
 .sw-log { display: flex; flex-direction: column; gap: 12px; }
 /* while timing the names make way for the big button (they come back when paused at zero or Klaar) */
 .sw[data-stand="loopt"] .sw-wie:not(.kies), .sw[data-stand="pauze"] .sw-wie:not(.kies) { display: none; }
+/* the countdown before the start: 3, 2, 1, GO! */
+.sw-aftel-keuze { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.sw-aftel-keuze input { width: 22px; height: 22px; accent-color: var(--accent); }
+.sw[data-stand="aftel"] .sw-hoofd { background: #ff9e8a; color: var(--accent-ink); }
+.sw[data-stand="aftel"] .sw-status { color: var(--accent); }
+.sw-aftel-getal { display: inline-block; color: var(--accent); animation: sw-pop .9s ease-out; }
+.sw-aftel-getal.go { color: #7fe0a0; animation-duration: .7s; }
+@keyframes sw-pop { from { transform: scale(1.5); opacity: .2; } 25% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sw-aftel-getal { animation: none; } }

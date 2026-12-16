@@ -1,4 +1,9 @@
 [
+ {"version": "2.5.0",
+  "date": "2026-12-16",
+  "changes": [
+  "Stopwatch: zet \u201cEerst aftellen\u201d aan onder de Start-knop, dan telt hij eerst af: 3, 2, 1, GO! Bij 3, 2 en 1 hoor je een korte lage piep, bij GO een lange hoge, en pas bij GO begint de tijd. Je telefoon onthoudt de keuze. Met Stop breek je het aftellen af. Op een iPhone met het geluid uit hoor je de piepjes niet."
+  ]},
  {"version": "2.4.2",
   "date": "2026-12-14",
   "changes": [

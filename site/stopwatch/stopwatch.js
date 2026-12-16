@@ -13,6 +13,7 @@
   const KEY = "pz-stopwatch";          // {ms, start, klaar, ctx}
   const IK_KEY = "pz-stopwatch-ik";    // who does the advent day on this device (default: the kraslot's name)
   const HOUD = 900;                    // ms to hold Opnieuw
+  const AFTEL_KEY = "pz-stopwatch-aftellen"; // "1": Start first counts down 3, 2, 1, GO! (a setting of this device)
 
   const opslag = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -26,7 +27,9 @@
   try { st = { ...nieuw(), ...JSON.parse(opslag.get(KEY) || "{}") }; } catch (e) { /* keep new */ }
   const bewaar = () => opslag.set(KEY, JSON.stringify(st));
   const verstreken = () => st.ms + (st.start ? Math.max(0, Date.now() - st.start) : 0);
-  const stand = () => (st.klaar ? "klaar" : st.start ? "loopt" : st.ms > 0 ? "pauze" : "nul");
+  let aftel = null;   // the countdown before the start: {timers, piepjes}; not kept, a reload during it is back at zero
+  let goTot = 0;      // until when "GO!" is shown over the running time
+  const stand = () => (aftel ? "aftel" : st.klaar ? "klaar" : st.start ? "loopt" : st.ms > 0 ? "pauze" : "nul");
 
   // what is being timed: from the link, else what was timed last, else advent in December and a puzzle otherwise
   const q = new URLSearchParams(location.search);
@@ -56,8 +59,10 @@
 
   let vorigeSec = -1;
   function tik() {
+    if (aftel) return; // the countdown draws its own numbers
     const ms = verstreken();
-    $("sw-tijd").innerHTML = toonTijd(ms);
+    if (Date.now() < goTot) $("sw-tijd").innerHTML = '<span class="sw-aftel-getal go">GO!</span>';
+    else $("sw-tijd").innerHTML = toonTijd(ms);
     const sec = Math.floor(ms / 1000);
     if (sec !== vorigeSec) {
       vorigeSec = sec;
@@ -67,8 +72,8 @@
     if (st.start) requestAnimationFrame(tik);
   }
 
-  const STATUS = { nul: "Druk op Start als je begint", loopt: "Loopt…", pauze: "Gepauzeerd", klaar: "Klaar! 🎉" };
-  const HOOFD = { nul: "Start", loopt: "Pauze", pauze: "Verder" };
+  const STATUS = { nul: "Druk op Start als je begint", aftel: "Op je plaatsen…", loopt: "Loopt…", pauze: "Gepauzeerd", klaar: "Klaar! 🎉" };
+  const HOOFD = { nul: "Start", aftel: "Stop", loopt: "Pauze", pauze: "Verder" };
 
   function teken() {
     const s = stand();
@@ -79,6 +84,7 @@
     $("sw-rij").hidden = s !== "pauze";
     $("sw-log").hidden = s !== "klaar";
     $("sw-uitleg").hidden = s !== "pauze" && s !== "klaar";
+    $("sw-aftel-keuze").hidden = s !== "nul";
     if (s === "klaar") tekenLog();
     vorigeSec = -1;
     tik();
@@ -89,6 +95,8 @@
 
   function hoofd() {
     if (st.klaar) return;
+    if (aftel) return stopAftel();
+    if (!st.start && st.ms === 0 && opslag.get(AFTEL_KEY) === "1") return startAftel();
     if (st.start) { st.ms = verstreken(); st.start = null; }
     else st.start = Date.now();
     tril();
@@ -98,6 +106,69 @@
   // act on the touch itself (no waiting for the finger to lift); a keyboard press comes as a click without a pointer
   $("sw-hoofd").addEventListener("pointerdown", (ev) => { if (ev.button === 0) { ev.preventDefault(); hoofd(); } });
   $("sw-hoofd").addEventListener("click", (ev) => { if (ev.detail === 0) hoofd(); });
+
+  // ---------------------------------------------------------------- the countdown: 3, 2, 1, GO!
+  // Three short low beeps, then a long high one on GO; the time starts at GO. The sound is made in the browser
+  // (Web Audio), started from the tap itself, which phones require. An iPhone on silent plays no sound.
+
+  let audio = null;
+  function geluid() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audio) audio = new AC();
+      if (audio.state === "suspended") audio.resume();
+      return audio;
+    } catch (e) { return null; }
+  }
+  function piep(a, wanneer, toon, duur) {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = "triangle";
+    o.frequency.value = toon;
+    g.gain.setValueAtTime(0.0001, wanneer);
+    g.gain.exponentialRampToValueAtTime(0.6, wanneer + 0.01);
+    g.gain.setValueAtTime(0.6, wanneer + duur - 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, wanneer + duur);
+    o.connect(g);
+    g.connect(a.destination);
+    o.start(wanneer);
+    o.stop(wanneer + duur + 0.02);
+    return o;
+  }
+
+  function startAftel() {
+    const a = geluid();
+    const piepjes = [];
+    if (a) {
+      const t = a.currentTime + 0.05;
+      for (let i = 0; i < 3; i++) piepjes.push(piep(a, t + i, 520, 0.15));   // 3, 2, 1: short and low
+      piepjes.push(piep(a, t + 3, 1040, 0.6));                              // GO: long and an octave higher
+    }
+    const toon = (n) => {
+      $("sw-tijd").innerHTML = `<span class="sw-aftel-getal">${n}</span>`;
+      if (navigator.vibrate) navigator.vibrate(40);
+    };
+    aftel = { piepjes, timers: [] };
+    teken();
+    toon(3);
+    aftel.timers.push(setTimeout(() => toon(2), 1000), setTimeout(() => toon(1), 2000), setTimeout(() => {
+      aftel = null;
+      st.start = Date.now();
+      goTot = st.start + 700;
+      if (navigator.vibrate) navigator.vibrate(150);
+      bewaar();
+      teken();
+    }, 3000));
+  }
+  function stopAftel() {
+    for (const t of aftel.timers) clearTimeout(t);
+    for (const o of aftel.piepjes) { try { o.stop(); } catch (e) { /* already done */ } }
+    aftel = null;
+    teken();
+  }
+
+  $("sw-aftellen").checked = opslag.get(AFTEL_KEY) === "1";
+  $("sw-aftellen").addEventListener("change", () => opslag.set(AFTEL_KEY, $("sw-aftellen").checked ? "1" : null));
 
   $("sw-klaar").addEventListener("click", () => {
     if (st.start || verstreken() < 1000) return;
@@ -148,7 +219,7 @@
 
   let lock = null;
   async function wakker() {
-    const nodig = !!st.start && document.visibilityState === "visible";
+    const nodig = (!!st.start || !!aftel) && document.visibilityState === "visible";
     if (nodig && !lock) {
       if (!("wakeLock" in navigator)) { $("sw-scherm").hidden = false; return; }
       try {
