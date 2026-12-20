@@ -1,4 +1,10 @@
 [
+ {"version": "2.5.1",
+  "date": "2026-12-20",
+  "changes": [
+  "Adventspagina: als je omlaag scrollt, blijven de namen bovenaan de tabel in beeld.",
+  "Adventspagina: wie de meeste dagen gelegd heeft staat nu vooraan; bij evenveel dagen gaat de snelste gemiddelde dagtijd voor. Zo staat iemand met een paar snelle dagen niet meer voor iemand die alles heeft gelegd."
+  ]},
  {"version": "2.5.0",
   "date": "2026-12-16",
   "changes": [

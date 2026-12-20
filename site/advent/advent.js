@@ -92,10 +92,11 @@
       + "</tfoot>";
     $("advent-wrap").innerHTML = `<div class="besneeuwd${mensen.length <= 4 ? " ruim" : ""}" style="--n: ${mensen.length}"><div class="tabel-wrap advent-scroll"><table class="tabel advent-tabel">${kop}<tbody>${rijen.join("")}</tbody>${voet}</table></div></div>`
       + (totalen.length ? `<p class="muted klein">Alleen als geheel gelogd: ${totalen.map((l) => `${esc(l.makers[0])} ${tijd(l.sec)}`).join(", ")}.</p>` : "");
-    $("advent-uitleg").textContent = "Geel = snelste van de dag. Som: de dagtijden opgeteld."
+    $("advent-uitleg").textContent = "Volgorde: wie de meeste dagen gelegd heeft staat vooraan, bij evenveel dagen de snelste gemiddelde dagtijd. Geel = snelste van de dag. Som: de dagtijden opgeteld."
       + (bezig ? " Eind ≈: de som plus een schatting voor de dagen die nog komen, uit je eigen dagtijden (de nieuwste tellen zwaarder)." : "")
       + " Tijden log je bij Loggen, tab Advent.";
     if (mensen.some((m) => m.nieuwste > 1)) $("advent-uitleg").textContent += " Wie de kalender vaker heeft gelegd, heeft een knopje voor de naam (1e, 2e …) om een eerdere poging te bekijken; de snelste van de dag telt alleen de nieuwste pogingen.";
+    plakKop();
     const knop = $("kras-knop");
     if (knop) knop.addEventListener("click", () => kraslot(lotDag));
   }
@@ -124,6 +125,32 @@
     opslag.set(JAAR_KEY, b.dataset.jaar);
     kiesJaar(+b.dataset.jaar);
   });
+
+  // ---------------------------------------------------------------- the names stay in view while scrolling
+  // The table sits in a box that scrolls sideways, so CSS sticky cannot follow the page down; instead the name
+  // cells move down with the page (a transform), until the last day row. The page itself scrolls as always.
+
+  const veilig = (() => { // the room an installed app gives the status bar on top
+    const x = document.createElement("div");
+    x.style.cssText = "position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden";
+    document.body.appendChild(x);
+    const h = () => x.getBoundingClientRect().height;
+    return h;
+  })();
+  let plakGepland = false;
+  function plakKop() {
+    plakGepland = false;
+    const t = document.querySelector(".advent-tabel");
+    if (!t || !t.tHead) return;
+    const r = t.getBoundingClientRect(), kop = t.tHead.getBoundingClientRect().height;
+    const voet = t.tFoot ? t.tFoot.getBoundingClientRect().height : 0;
+    const y = Math.max(0, Math.min(veilig() - r.top, r.height - kop - voet - 30));
+    t.classList.toggle("plakt", y > 0);
+    t.style.setProperty("--kop-y", `${y}px`);
+  }
+  const plak = () => { if (!plakGepland) { plakGepland = true; requestAnimationFrame(plakKop); } };
+  window.addEventListener("scroll", plak, { passive: true });
+  window.addEventListener("resize", plak);
 
   // ---------------------------------------------------------------- push messages for advent times
 
