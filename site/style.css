@@ -888,7 +888,6 @@ html.kras-open, html.kras-open body { overflow: hidden; overscroll-behavior: non
 .sw-hoofd.log { background: var(--accent); color: var(--accent-ink); min-height: max(90px, 16svh); font-size: clamp(1.6rem, 8vw, 2.4rem); }
 .sw-rij { display: flex; gap: 12px; }
 .sw-rij > * { flex: 1; min-height: 64px; font-size: 1.2rem; justify-content: center; text-align: center; }
-.sw-klaar { justify-self: stretch; }
 .sw-opnieuw {
   position: relative; overflow: hidden;
   border: 2px solid #ff9e8a; border-radius: 999px;

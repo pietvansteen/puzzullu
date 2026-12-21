@@ -73,7 +73,7 @@
   }
 
   const STATUS = { nul: "Druk op Start als je begint", aftel: "Op je plaatsen…", loopt: "Loopt…", pauze: "Gepauzeerd", klaar: "Klaar! 🎉" };
-  const HOOFD = { nul: "Start", aftel: "Stop", loopt: "Pauze", pauze: "Verder" };
+  const HOOFD = { nul: "Start", aftel: "Stop", loopt: "Pauze", pauze: "Klaar ✓" };
 
   function teken() {
     const s = stand();
@@ -93,19 +93,22 @@
 
   const tril = () => { if (navigator.vibrate) navigator.vibrate(35); };
 
+  let gepauzeerd = 0; // when Pauze was pressed: the big button is Klaar from then on, but not for a quick second tap
   function hoofd() {
     if (st.klaar) return;
+    if (stand() === "pauze") return klaar();
     if (aftel) return stopAftel();
     if (!st.start && st.ms === 0 && opslag.get(AFTEL_KEY) === "1") return startAftel();
-    if (st.start) { st.ms = verstreken(); st.start = null; }
+    if (st.start) { st.ms = verstreken(); st.start = null; gepauzeerd = Date.now(); }
     else st.start = Date.now();
     tril();
     bewaar();
     teken();
   }
   // act on the touch itself (no waiting for the finger to lift); a keyboard press comes as a click without a pointer
-  $("sw-hoofd").addEventListener("pointerdown", (ev) => { if (ev.button === 0) { ev.preventDefault(); hoofd(); } });
-  $("sw-hoofd").addEventListener("click", (ev) => { if (ev.detail === 0) hoofd(); });
+  // Klaar (the big button while paused) waits for the finger to lift, like any button
+  $("sw-hoofd").addEventListener("pointerdown", (ev) => { if (ev.button === 0 && stand() !== "pauze") { ev.preventDefault(); hoofd(); } });
+  $("sw-hoofd").addEventListener("click", (ev) => { if (ev.detail === 0 || stand() === "pauze") hoofd(); });
 
   // ---------------------------------------------------------------- the countdown: 3, 2, 1, GO!
   // Three short low beeps, then a long high one on GO; the time starts at GO. The sound is made in the browser
@@ -170,21 +173,23 @@
   $("sw-aftellen").checked = opslag.get(AFTEL_KEY) === "1";
   $("sw-aftellen").addEventListener("change", () => opslag.set(AFTEL_KEY, $("sw-aftellen").checked ? "1" : null));
 
-  $("sw-klaar").addEventListener("click", () => {
-    if (st.start || verstreken() < 1000) return;
+  function klaar() {
+    if (st.start || verstreken() < 1000 || Date.now() - gepauzeerd < 600) return;
     st.klaar = true;
     tril();
     bewaar();
     teken();
-  });
-
-  $("sw-verder").addEventListener("click", () => {
+  }
+  // Verder (paused) and Toch verder (after Klaar): the time runs on
+  const verder = () => {
     st.klaar = false;
     st.start = Date.now();
     tril();
     bewaar();
     teken();
-  });
+  };
+  $("sw-door").addEventListener("click", verder);
+  $("sw-verder").addEventListener("click", verder);
 
   // Opnieuw: hold it down (a ring fills up), so one wrong tap never loses a time
   for (const knop of [$("sw-opnieuw"), $("sw-opnieuw2")]) {

@@ -8,7 +8,7 @@
 <style>html { background: #0f1f3f; color-scheme: dark; }</style>
 <title>Stopwatch · Puzzullu</title>
 <meta name="description" content="Een grote stopwatch voor op je telefoon, die doorloopt als je scherm uitgaat. Na afloop log je je tijd meteen.">
-<link rel="icon" href="/logo.svg?v=2.5.1-263ccc" type="image/svg+xml">
+<link rel="icon" href="/logo.svg?v=2.5.2-ef25a4" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Puzzullu">
@@ -18,12 +18,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="/style.css?v=2.5.1-263ccc">
+<link rel="stylesheet" href="/style.css?v=2.5.2-ef25a4">
 </head>
 <body class="sw-pagina">
 <header class="wrap top">
   <a class="brand" href="/" aria-label="Puzzullu, overzicht">
-    <img src="/logo.svg?v=2.5.1-263ccc" width="44" height="44" alt="">
+    <img src="/logo.svg?v=2.5.2-ef25a4" width="44" height="44" alt="">
     <span>Puzzullu</span>
   </a>
   <nav class="nav" aria-label="Pagina's">
@@ -51,11 +51,11 @@
   </div>
 
   <div class="sw-knoppen">
-    <!-- while timing: one big button. Klaar and Opnieuw only show when paused -->
+    <!-- while timing: one big button, which becomes Klaar when paused; Verder and Opnieuw then show under it -->
     <button type="button" class="sw-hoofd" id="sw-hoofd">Start</button>
     <label class="sw-aftel-keuze" id="sw-aftel-keuze"><input type="checkbox" id="sw-aftellen"> Eerst aftellen: 3, 2, 1, GO! <span class="muted">(met piepjes)</span></label>
     <div class="sw-rij" id="sw-rij" hidden>
-      <button type="button" class="knop sw-klaar" id="sw-klaar">Klaar ✓</button>
+      <button type="button" class="knop sw-door" id="sw-door">Verder</button>
       <button type="button" class="sw-opnieuw" id="sw-opnieuw"><span>Opnieuw</span></button>
     </div>
     <!-- after Klaar: log the time -->
@@ -71,10 +71,10 @@
   </div>
 </main>
 
-<footer class="wrap"><span>Puzzullu</span> <a class="version" href="/wat-is-nieuw/">v2.5.1 · Wat is nieuw</a></footer>
-<script src="/shared.js?v=2.5.1-263ccc"></script>
-<script src="/rekenen.js?v=2.5.1-263ccc"></script>
-<script src="/advent/kalender.js?v=2.5.1-263ccc"></script>
-<script src="/stopwatch/stopwatch.js?v=2.5.1-263ccc"></script>
+<footer class="wrap"><span>Puzzullu</span> <a class="version" href="/wat-is-nieuw/">v2.5.2 · Wat is nieuw</a></footer>
+<script src="/shared.js?v=2.5.2-ef25a4"></script>
+<script src="/rekenen.js?v=2.5.2-ef25a4"></script>
+<script src="/advent/kalender.js?v=2.5.2-ef25a4"></script>
+<script src="/stopwatch/stopwatch.js?v=2.5.2-ef25a4"></script>
 </body>
 </html>

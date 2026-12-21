@@ -1,4 +1,9 @@
 [
+ {"version": "2.5.2",
+  "date": "2026-12-21",
+  "changes": [
+  "Stopwatch: als je pauzeert, wordt de grote knop nu Klaar. Verder staat klein ernaast, naast Opnieuw."
+  ]},
  {"version": "2.5.1",
   "date": "2026-12-20",
   "changes": [
