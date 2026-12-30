@@ -87,7 +87,7 @@ Met de Apps Script voegt de sync ook nieuwe puzzels van de JvH-site toe aan het 
 
 ## Meldingen
 
-Op de statistieken (bij Laatst gemaakt) kan iedereen op zijn eigen apparaat meldingen aanzetten: zodra de sync een nieuwe tijd in de Sheet ziet, krijgt elk aangemeld apparaat een melding, behalve het apparaat dat de tijd zelf logde. Los daarvan zet je met de bel op `/advent/` meldingen aan voor nieuwe adventtijden. Er is niets in te stellen: de sync maakt de sleutels de eerste keer zelf (`data/vapid.json`), en de aanmeldingen staan in `data/push.json`. Op de iPhone werkt het alleen als Puzzullu op het beginscherm staat (iOS 16.4 of nieuwer).
+Op de statistieken (bij Laatst gemaakt) kan iedereen op zijn eigen apparaat meldingen aanzetten: zodra de sync een nieuwe tijd in de Sheet ziet, krijgt elk aangemeld apparaat een melding, behalve het apparaat dat de tijd zelf logde. Los daarvan zet je met de bel op `/advent/` meldingen aan voor nieuwe adventtijden. In de melding staan de puzzel, wie hem legde en de tijd; tik je erop, dan opent die puzzel met alle tijden. Er is niets in te stellen: de sync maakt de sleutels de eerste keer zelf (`data/vapid.json`), en de aanmeldingen staan in `data/push.json`. Op de iPhone werkt het alleen als Puzzullu op het beginscherm staat (iOS 16.4 of nieuwer).
 
 ## Veiligheid
 
@@ -98,7 +98,7 @@ Op de statistieken (bij Laatst gemaakt) kan iedereen op zijn eigen apparaat meld
 - **Schrijven gebeurt bij Google, niet op de NAS.** De API stuurt een actie naar de Apps Script met een geheime sleutel (`SHEET_WRITE_SECRET`); de Apps Script kent alleen die acht acties en kan geen rijen wissen.
 - **Gegevens uit de Sheet zijn tekst.** De sync leest de Sheet als CSV (formules worden niet uitgevoerd, alleen hun uitkomst als tekst), en de site toont alle tekst ge-escaped, dus een naam of titel kan geen code op de pagina worden.
 - **Geheimen staan alleen in `.env` op de server**, niet in git.
-- **Meldingen** (Up-to-date blijven): aanmelden kan zonder wachtwoord, maar de server bewaart alleen het adres dat de browser geeft, en alleen als dat bij een pushdienst van Google, Mozilla, Apple of Microsoft hoort. Naar andere adressen stuurt de server nooit iets. Hooguit 500 apparaten en 30 aanmeldingen per uur per adres. Een melding is leeg ("er is iets nieuws"); de telefoon haalt zelf `data.json` op. De sleutels (`data/vapid.json`) maakt de sync zelf en worden niet door nginx geserveerd.
+- **Meldingen** (Up-to-date blijven): aanmelden kan zonder wachtwoord, maar de server bewaart alleen het adres dat de browser geeft, en alleen als dat bij een pushdienst van Google, Mozilla, Apple of Microsoft hoort. Naar andere adressen stuurt de server nooit iets. Hooguit 500 apparaten en 30 aanmeldingen per uur per adres. De tekst van een melding is versleuteld voor dat ene apparaat, dus de pushdienst kan hem niet lezen. Van een apparaat waarvan de server de sleutels nog niet heeft, is de melding leeg; de telefoon haalt dan zelf `data.json` op. De sleutels (`data/vapid.json`) maakt de sync zelf en worden niet door nginx geserveerd.
 
 ## Lokaal testen
 

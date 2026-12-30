@@ -97,7 +97,7 @@
           applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
       }
       try {
-        await meldingen.melden("/api/push/aan", sub.endpoint, soort);
+        await meldingen.melden("/api/push/aan", sub, soort);
       } catch (e) {
         if (nieuw) await sub.unsubscribe().catch(() => {}); // the server doesn't know this device, so it is not on
         throw e;
@@ -110,12 +110,14 @@
       const sub = await meldingen.abonnement();
       if (!sub) return;
       const rest = (await meldingen.soorten()).filter((x) => x !== soort);
-      await meldingen.melden("/api/push/uit", sub.endpoint, soort).catch(() => {});
+      await meldingen.melden("/api/push/uit", sub, soort).catch(() => {});
       await meldingen.bewaarSoorten(rest);
       if (!rest.length) await sub.unsubscribe();
     },
-    async melden(pad, endpoint, soort = "logs") {
-      const r = await fetch(pad, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint, soort }) });
+    // with the device's public keys, so the server can put the puzzle itself in the (encrypted) message
+    async melden(pad, sub, soort = "logs") {
+      const r = await fetch(pad, { method: "POST", headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ endpoint: sub.endpoint, soort, sleutels: sub.toJSON().keys }) });
       if (!r.ok) throw new Error(meldingen.fout(r, await r.json().catch(() => ({}))));
     },
     fout: (r, j) => (r.status === 404 ? "Meldingen zijn nog niet klaar op de server. Probeer het later nog een keer."
@@ -126,7 +128,7 @@
       if (!sub) return;
       const l = await meldingen.soorten();
       await meldingen.bewaarSoorten(l);
-      for (const soort of l) await meldingen.melden("/api/push/aan", sub.endpoint, soort);
+      for (const soort of l) await meldingen.melden("/api/push/aan", sub, soort);
     },
     // the highest log (or advent) number this device knows (the service worker reads it to tell what is new);
     // without n: the newest one on the site now

@@ -1,6 +1,8 @@
 /* Puzzullu — service worker, only for push messages ("Up-to-date blijven" on /statistieken/, the bell on /advent/).
-   The server sends an empty message when a puzzle is logged or an advent time is added; this worker then fetches
-   /data.json itself and shows the newest log(s) and/or advent time(s), only the kinds this device asked for. It does not cache the site or touch any page request. */
+   When a puzzle is logged or an advent time is added the server sends the new log(s) and/or advent time(s) in the
+   message (a small data.json plus "nieuw": the new ids). An empty message comes when the server does not have this
+   device's keys yet: then this worker fetches /data.json itself, shows the newest of the kinds this device asked for,
+   and sends the keys. It does not cache the site or touch any page request. */
 "use strict";
 
 const OPSLAG = "pz-push";           // per kind the highest number this device has seen, so it knows what is new
@@ -9,10 +11,14 @@ const GEZIEN = { logs: "/pz-push/gezien", advent: "/pz-push/gezien-advent" };
 const nr = (l) => Number(String(l.id).replace(/\D/g, "")) || 0;
 
 async function gezien(soort, n) {
-  const c = await caches.open(OPSLAG);
-  if (n != null) return c.put(GEZIEN[soort], new Response(String(n)));
-  const r = await c.match(GEZIEN[soort]);
-  return r ? Number(await r.text()) || 0 : 0;
+  try {
+    const c = await caches.open(OPSLAG);
+    if (n != null) return await c.put(GEZIEN[soort], new Response(String(n)));
+    const r = await c.match(GEZIEN[soort]);
+    return r ? Number(await r.text()) || 0 : 0;
+  } catch (e) {
+    return 0; // no storage: a message still goes out, about the newest one
+  }
 }
 
 // which messages this device wants ("logs", "advent"); written by the page (shared.js), only "logs" before the choice
@@ -39,7 +45,7 @@ function logBericht(d, nieuw, logs) {
   const regels = [`${a.en || a.nl || "Een puzzel"}${e.stukjes ? ` (${e.stukjes})` : ""}`,
     [wie(l.makers), tijd(l.sec)].filter(Boolean).join(" · ")];
   if (nieuw.length > 1) regels.push(`En nog ${nieuw.length - 1} ${nieuw.length === 2 ? "andere puzzel" : "andere puzzels"}.`);
-  return { titel: "Nieuwe puzzel gelegd! 🧩", tekst: regels.join("\n"), tag: "pz-log", url: "/statistieken/" };
+  return { titel: "Nieuwe puzzel gelegd! 🧩", tekst: regels.join("\n"), tag: "pz-log", url: `/statistieken/?puzzel=${encodeURIComponent(l.id)}` };
 }
 
 // "Hanna: dag 3 in 4:12, snelste van de dag!"
@@ -58,11 +64,50 @@ function adventBericht(d, nieuw, alle) {
   return { titel: "Nieuwe adventtijd! 🎄", tekst: regels.join("\n"), tag: "pz-advent", url: "/advent/" };
 }
 
+// the message holds the new ones itself: one notification per kind, nothing to fetch
+async function uitBericht(d) {
+  const uit = [];
+  for (const [soort, maak] of [["advent", adventBericht], ["logs", logBericht]]) {
+    const ids = (d.nieuw || {})[soort] || [];
+    const nieuw = (d[soort] || []).filter((x) => ids.includes(x.id)).sort((x, y) => nr(y) - nr(x));
+    if (!nieuw.length) continue;
+    uit.push(maak(d, nieuw, d[soort]));
+    await gezien(soort, Math.max(await gezien(soort), nr(nieuw[0])));
+  }
+  return uit;
+}
+
+// a phone that just woke up often has no connection yet, so try a few times
+async function haalData() {
+  for (const wacht of [1000, 3000, 6000, 0]) {
+    try {
+      const r = await fetch("/data.json", { cache: "no-store", signal: AbortSignal.timeout(6000) });
+      if (r.ok) return await r.json();
+    } catch (e) { /* again */ }
+    if (wacht) await new Promise((klaar) => setTimeout(klaar, wacht));
+  }
+  throw new Error("data.json not reached");
+}
+
+// give the server this device's keys, so the next message holds the puzzle itself
+async function stuurSleutels() {
+  const sub = await self.registration.pushManager.getSubscription();
+  if (!sub) return;
+  for (const soort of await soorten()) {
+    await fetch("/api/push/aan", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: sub.endpoint, soort, sleutels: sub.toJSON().keys }) });
+  }
+}
+
 // one push can be about new logs, new advent times or both: one message per kind this device wants
-async function berichten() {
+async function berichten(data) {
+  try {
+    const uit = data ? await uitBericht(data.json()) : [];
+    if (uit.length) return uit;
+  } catch (e) { /* not readable: fetch it, as with an empty message */ }
   const wil = await soorten();
   try {
-    const d = await (await fetch("/data.json", { cache: "no-store" })).json();
+    const d = await haalData();
     const uit = [];
     const lijsten = { logs: [...d.logs].sort((x, y) => nr(y) - nr(x)), advent: [...(d.advent || [])].sort((x, y) => nr(y) - nr(x)) };
     const nieuw = {};
@@ -81,23 +126,29 @@ async function berichten() {
       : adventBericht(d, [], lijsten.advent));
     return uit;
   } catch (err) {
-    return [wil.includes("logs") ? { titel: "Nieuwe puzzel gelegd! 🧩", tekst: "Kijk op Puzzullu welke het is.", tag: "pz-log", url: "/statistieken/" }
+    return [wil.includes("logs") ? { titel: "Nieuwe puzzel gelegd! 🧩", tekst: "Tik om te zien welke het is.", tag: "pz-log", url: "/statistieken/?puzzel=laatste" }
       : { titel: "Nieuwe adventtijd! 🎄", tekst: "Kijk op Puzzullu wie het was.", tag: "pz-advent", url: "/advent/" }];
   }
 }
 
 self.addEventListener("push", (ev) => {
-  ev.waitUntil(berichten().then((l) => Promise.all(l.map(({ titel, tekst, tag, url }) => self.registration.showNotification(titel, {
+  ev.waitUntil(berichten(ev.data).then((l) => Promise.all(l.map(({ titel, tekst, tag, url }) => self.registration.showNotification(titel, {
     body: tekst, icon: "/icons/icon-192.png", tag, data: { url },
-  })))));
+  })))).then(() => (ev.data ? null : stuurSleutels().catch(() => {}))));
 });
 
 self.addEventListener("notificationclick", (ev) => {
   ev.notification.close();
   const url = new URL(ev.notification.data && ev.notification.data.url || "/", self.location.origin).href;
-  ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ramen) => {
-    const open = ramen.find((r) => r.url === url);
-    return open ? open.focus() : self.clients.openWindow(url);
+  // that page is open already: go to the puzzle there; never take over another page (someone may be logging a time)
+  ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (ramen) => {
+    const open = ramen.find((r) => new URL(r.url).pathname === new URL(url).pathname);
+    if (!open) return self.clients.openWindow(url);
+    try {
+      return await ((await open.navigate(url)) || open).focus();
+    } catch (e) {
+      return self.clients.openWindow(url);
+    }
   }));
 });
 

@@ -1,11 +1,13 @@
 """
-Web push without payload, standard library only: "there is something new", after which the service worker
-(site/sw.js) fetches /data.json itself and shows the newest log or advent time. Without a payload nothing has to be encrypted;
-only the VAPID signature (ES256: ECDSA on P-256 with SHA-256) is needed, which is done here in plain Python.
+Web push, standard library only. The message holds the new logs and advent times themselves, so the service worker
+(site/sw.js) can show them without fetching anything. It is encrypted for that one device (RFC 8291: ECDH on P-256, HKDF,
+AES-128-GCM) and signed with the server's key (VAPID, ES256), both in plain Python.
+A device of which we do not have the keys yet gets an empty message; its service worker then fetches /data.json itself
+and sends its keys to the API.
 
 Files next to data.json (the API writes the first two, the sync reads them):
-  push.json       {"abonnees": [{"endpoint", "sinds", "wil": ["logs", "advent"]}]}  devices that want a message
-                  (without "wil": only logs)
+  push.json       {"abonnees": [{"endpoint", "sinds", "wil": ["logs", "advent"], "sleutels": {"p256dh", "auth"}}]}
+                  devices that want a message (without "wil": only logs; without "sleutels": an empty message)
   push-stil.json  {"<log or advent id>": {"e": endpoint, "t": time}}  the device that logged it gets no message about it
   vapid.json      {"d", "x", "y"}                        the server's key pair, made once (never served by nginx)
 All three are changed under an flock on push.lock, so the API and the sync never overwrite each other.
@@ -14,6 +16,7 @@ All three are changed under an flock on push.lock, so the API and the sync never
 import base64
 import fcntl
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -84,6 +87,98 @@ def verify(x, y, message, sig):
     return point is not None and point[0] % N == r
 
 
+# ---------------------------------------------------------------- AES-128-GCM (encrypting only) and RFC 8291
+
+def _sbox():
+    box, p, q = [0] * 256, 1, 1
+    while True:
+        p = (p ^ (p << 1) ^ (0x1B if p & 0x80 else 0)) & 0xFF       # p times 3
+        q ^= q << 1
+        q ^= q << 2
+        q ^= q << 4
+        q &= 0xFF
+        if q & 0x80:
+            q ^= 0x09                                               # q divided by 3
+        x = q
+        for n in range(1, 5):
+            x ^= (q << n | q >> (8 - n)) & 0xFF
+        box[p] = x ^ 0x63
+        if p == 1:
+            break
+    box[0] = 0x63
+    return box
+
+
+SBOX = _sbox()
+
+
+def _aes_keys(key):
+    w = [list(key[i:i + 4]) for i in range(0, 16, 4)]
+    rcon = 1
+    for i in range(4, 44):
+        t = w[i - 1]
+        if i % 4 == 0:
+            t = [SBOX[b] for b in t[1:] + t[:1]]
+            t[0] ^= rcon
+            rcon = (rcon << 1 ^ (0x11B if rcon & 0x80 else 0))
+        w.append([a ^ b for a, b in zip(w[i - 4], t)])
+    return [sum(w[i:i + 4], []) for i in range(0, 44, 4)]
+
+
+def _aes_block(keys_, block):
+    s = [a ^ b for a, b in zip(block, keys_[0])]
+    for r in range(1, 11):
+        s = [SBOX[s[(i + 4 * (i % 4)) % 16]] for i in range(16)]    # SubBytes and ShiftRows
+        if r < 10:                                                  # MixColumns
+            out = []
+            for c in range(0, 16, 4):
+                col = s[c:c + 4]
+                every = col[0] ^ col[1] ^ col[2] ^ col[3]
+                for i in range(4):
+                    x = col[i] ^ col[(i + 1) % 4]
+                    out.append(col[i] ^ every ^ (x << 1 ^ (0x11B if x & 0x80 else 0)))
+            s = out
+        s = [a ^ b for a, b in zip(s, keys_[r])]
+    return bytes(s)
+
+
+def _gcm(key, nonce, plain):
+    """AES-128-GCM without additional data: ciphertext followed by the 16-byte tag."""
+    ks = _aes_keys(key)
+    h = int.from_bytes(_aes_block(ks, bytes(16)), "big")
+    stream = lambda n: _aes_block(ks, nonce + n.to_bytes(4, "big"))
+    out = b"".join(bytes(a ^ b for a, b in zip(plain[i:i + 16], stream(2 + i // 16))) for i in range(0, len(plain), 16))
+    y = 0
+    for block in [out[i:i + 16].ljust(16, b"\0") for i in range(0, len(out), 16)] + [(len(out) * 8).to_bytes(16, "big")]:
+        x, v, y = y ^ int.from_bytes(block, "big"), h, 0
+        for bit in range(127, -1, -1):
+            if x >> bit & 1:
+                y ^= v
+            v = v >> 1 ^ (0xE1 << 120 if v & 1 else 0)
+    return out + bytes(a ^ b for a, b in zip(y.to_bytes(16, "big"), stream(1)))
+
+
+def unb64url(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def encrypt(plain, p256dh, auth, d=None, salt=None):
+    """The body of a push message (aes128gcm) that only this device can read; d and salt are only given to test it."""
+    device, secret = unb64url(p256dh), unb64url(auth)
+    x, y = int.from_bytes(device[1:33], "big"), int.from_bytes(device[33:], "big")
+    if len(device) != 65 or device[0] != 4 or len(secret) != 16 or max(x, y) >= P \
+            or (y * y - x * x * x + 3 * x - 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B) % P:
+        raise ValueError("invalid device keys")
+    d, salt = d or secrets.randbelow(N - 1) + 1, salt or secrets.token_bytes(16)
+    ours = b"\x04" + b"".join(c.to_bytes(32, "big") for c in _mul(d))
+    mac = lambda key, data: hmac.new(key, data, hashlib.sha256).digest()
+    shared = _mul(d, (x, y))[0].to_bytes(32, "big")
+    prk = mac(salt, mac(mac(secret, shared), b"WebPush: info\0" + device + ours + b"\x01"))
+    key = mac(prk, b"Content-Encoding: aes128gcm\0\x01")[:16]
+    nonce = mac(prk, b"Content-Encoding: nonce\0\x01")[:12]
+    return salt + (4096).to_bytes(4, "big") + bytes([len(ours)]) + ours + _gcm(key, nonce, plain + b"\x02")
+
+
 # ---------------------------------------------------------------- files
 
 # only the push services of the browsers, so the server never sends requests anywhere else
@@ -146,16 +241,44 @@ def public_key(k):
 
 # ---------------------------------------------------------------- sending
 
-def send(endpoint, k, subject, timeout=10):
-    """One empty push message; returns the HTTP status (201 = delivered to the push service)."""
+MAX_PLAIN = 3900  # bytes; push services take at least 4096 with the encryption around it
+
+
+def message(data, new):
+    """The text for one device: a small data.json with only what the service worker needs to show these new ids
+    ({"logs": [ids], "advent": [ids]}), or None when it does not fit."""
+    boxes = {e["id"]: e for e in data.get("exemplaren") or []}
+    pictures = {a["id"]: a for a in data.get("afbeeldingen") or []}
+    year = lambda x: (pictures.get((boxes.get(x["exemplaar"]) or {}).get("afbeelding")) or {}).get("jaar")
+    logs = [x for x in data.get("logs") or [] if x["id"] in new.get("logs", [])]
+    advent = [x for x in data.get("advent") or [] if x["id"] in new.get("advent", [])]
+    days = {(x["dag"], year(x)) for x in advent}
+    # all times of those days, to tell whether a new one is the fastest
+    advent = [x for x in data.get("advent") or [] if (x["dag"], year(x)) in days] if days else []
+    pick = lambda x, *names: {n: x.get(n) for n in names}
+    ex = [boxes[i] for i in sorted({x["exemplaar"] for x in logs + advent}) if i in boxes]
+    afb = [pictures[i] for i in sorted({e["afbeelding"] for e in ex}) if i in pictures]
+    text = json.dumps({
+        "nieuw": {soort: ids for soort, ids in new.items() if ids},
+        "logs": [pick(x, "id", "exemplaar", "sec", "makers") for x in logs],
+        "advent": [pick(x, "id", "exemplaar", "dag", "maker", "sec") for x in advent],
+        "exemplaren": [pick(e, "id", "afbeelding", "stukjes") for e in ex],
+        "afbeeldingen": [pick(a, "id", "en", "nl", "jaar") for a in afb],
+    }, ensure_ascii=False, separators=(",", ":")).encode()
+    return text if len(text) <= MAX_PLAIN else None
+
+
+def send(endpoint, k, subject, timeout=10, body=b""):
+    """One push message (body from encrypt(), or empty); returns the HTTP status (201 = delivered to the push service)."""
     u = urllib.parse.urlsplit(endpoint)
     head = b64url(json.dumps({"typ": "JWT", "alg": "ES256"}).encode())
     claims = b64url(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 12 * 3600,
                                 "sub": subject}).encode())
     jwt = f"{head}.{claims}"
     jwt += "." + b64url(sign(k["d"], jwt.encode()))
-    req = urllib.request.Request(endpoint, data=b"", method="POST", headers={
-        "TTL": str(24 * 3600), "Urgency": "normal", "Content-Length": "0",
+    req = urllib.request.Request(endpoint, data=body, method="POST", headers={
+        "TTL": str(24 * 3600), "Urgency": "normal", "Content-Length": str(len(body)),
+        **({"Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream"} if body else {}),
         "Authorization": f"vapid t={jwt}, k={public_key(k)}"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -171,9 +294,22 @@ def wants(sub):
     return {x for x in w if x in ("logs", "advent")} if isinstance(w, list) else {"logs"}
 
 
-def notify(folder, new, subject, log=print):
+def body_for(sub, data, new, log=print):
+    """The encrypted message for one device, or b"" when that is not possible (then the device fetches data.json)."""
+    keys_ = sub.get("sleutels")
+    if not data or not isinstance(keys_, dict):
+        return b""
+    try:
+        text = message(data, new)
+        return encrypt(text, keys_["p256dh"], keys_["auth"]) if text else b""
+    except (ValueError, KeyError, TypeError, AttributeError) as err:
+        log(f"push: sent without text: {err!r}")
+        return b""
+
+
+def notify(folder, new, subject, log=print, data=None):
     """Tell every device about new logs and advent times ({"logs": [ids], "advent": [ids]}), once per device,
-    only about the lists it wants, and not when it made all of those itself.
+    only about the lists it wants, and not when it made all of those itself. data = data.json, for the text.
     Devices the push service no longer knows (404/410) are removed."""
     if isinstance(new, list):
         new = {"logs": new}
@@ -192,11 +328,15 @@ def notify(folder, new, subject, log=print):
         e = sub.get("endpoint")
         if not valid_endpoint(e):
             continue
-        ids = [i for soort in wants(sub) for i in new.get(soort, [])]
-        if not ids or all(door(i) == e for i in ids):
+        mine = {soort: [i for i in new.get(soort, []) if door(i) != e] for soort in wants(sub)}
+        if not any(mine.values()):
             continue
         try:
-            status = send(e, k, subject)
+            body = body_for(sub, data, mine, log)
+            status = send(e, k, subject, body=body)
+            if body and status in (400, 413):  # the text was refused: at least say that there is something new
+                log(f"push: {urllib.parse.urlsplit(e).hostname} refused the text ({status})")
+                status = send(e, k, subject)
         except (urllib.error.URLError, OSError) as err:
             log(f"push: {urllib.parse.urlsplit(e).hostname} not reached: {err}")
             continue
@@ -208,8 +348,8 @@ def notify(folder, new, subject, log=print):
             log(f"push: {urllib.parse.urlsplit(e).hostname} answered {status}")
     if dead:
         with locked(folder):
-            data = read(folder, "push.json", {})
-            data["abonnees"] = [s for s in data.get("abonnees", []) if s.get("endpoint") not in dead]
-            write(folder, "push.json", data)
+            saved = read(folder, "push.json", {})
+            saved["abonnees"] = [s for s in saved.get("abonnees", []) if s.get("endpoint") not in dead]
+            write(folder, "push.json", saved)
     log(f"push: {len(new.get('logs', []))} new log(s), {len(new.get('advent', []))} new advent time(s), "
         f"sent to {sent} device(s)" + (f", {len(dead)} removed" if dead else ""))

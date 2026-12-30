@@ -18,8 +18,9 @@ Puzzullu API behind nginx on /api/. Standard library only, no pip needed.
 
 Push messages (no password; anyone can ask for a message on their own device):
   GET  /api/push/sleutel    the server's public VAPID key (made by the sync, data/vapid.json)
-  POST /api/push/aan        {endpoint, soort}  this device wants a message: soort "logs" (default, a puzzle is logged)
-                            or "advent" (a new advent day time)
+  POST /api/push/aan        {endpoint, soort, sleutels {p256dh, auth}}  this device wants a message: soort "logs"
+                            (default, a puzzle is logged) or "advent" (a new advent day time); with the keys the sync
+                            can encrypt the text for it
   POST /api/push/uit        {endpoint, soort}  not any more (the device is forgotten when it wants nothing)
 /api/log and /api/advent may carry "stil": the endpoint of the device that logs, which then gets no message about it.
 The sync sends the messages (sync/push.py) as soon as data.json has new logs or advent times.
@@ -99,6 +100,24 @@ def valid_endpoint(url):
                 and bool(PUSH_HOSTS.match(u.hostname or "")) and len(u.path) > 1)
     except ValueError:
         return False
+
+
+def push_keys(value):
+    """The device's public keys from its push subscription, or None (then it gets messages without text)."""
+    if not isinstance(value, dict):
+        return None
+    keys = {}
+    for name, size in (("p256dh", 65), ("auth", 16)):
+        text = value.get(name)
+        if not isinstance(text, str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,90}", text):
+            return None
+        try:
+            if len(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))) != size:
+                return None
+        except ValueError:
+            return None
+        keys[name] = text
+    return keys
 
 
 @contextmanager
@@ -338,6 +357,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if soort not in ("logs", "advent"):
             return self.send(400, {"error": "Onbekende soort melding."})
 
+        sleutels = push_keys((b or {}).get("sleutels"))
+
         def change(data):
             subs = [s for s in data.get("abonnees", []) if isinstance(s, dict)]
             oud = next((s for s in subs if s.get("endpoint") == endpoint), None)
@@ -349,6 +370,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return False
                 subs.append({"endpoint": endpoint, "sinds": (oud or {}).get("sinds") or datetime.now().isoformat(timespec="seconds"),
                              "wil": sorted(wil)})
+                bekend = sleutels or (oud or {}).get("sleutels")
+                if bekend:
+                    subs[-1]["sleutels"] = bekend
             data["abonnees"] = subs
             return True
 

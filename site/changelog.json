@@ -1,4 +1,10 @@
 [
+ {"version": "2.5.3",
+  "date": "2026-12-30",
+  "changes": [
+  "Meldingen: in de melding staat nu altijd welke puzzel het is, wie hem legde en in welke tijd. Eerst moest je telefoon dat zelf nog ophalen, en als dat niet lukte zag je alleen \u201cKijk op Puzzullu welke het is\u201d. Open de statistieken \u00e9\u00e9n keer, dan is je telefoon bijgewerkt.",
+  "Tik je op de melding van een nieuwe puzzel, dan opent meteen die puzzel met alle tijden."
+  ]},
  {"version": "2.5.2",
   "date": "2026-12-21",
   "changes": [

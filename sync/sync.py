@@ -564,7 +564,7 @@ def push_new_logs(data):
     if not any(new.values()):
         return
     try:
-        push.notify(os.path.dirname(os.path.abspath(OUT_FILE)), new, PUSH_SUBJECT, log=log)
+        push.notify(os.path.dirname(os.path.abspath(OUT_FILE)), new, PUSH_SUBJECT, log=log, data=data)
     except Exception as e:  # a push problem never stops the sync
         log(f"push: ERROR {e}")
 
