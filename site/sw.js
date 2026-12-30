@@ -137,19 +137,26 @@ self.addEventListener("push", (ev) => {
   })))).then(() => (ev.data ? null : stuurSleutels().catch(() => {}))));
 });
 
+// A phone may start the installed app on its home page, or only bring it to the front, instead of opening the address.
+// So the address is kept first (Cache Storage /pz-push/open), and the page that appears goes there itself (shared.js).
+async function openPagina(url) {
+  try {
+    await (await caches.open(OPSLAG)).put("/pz-push/open", new Response(JSON.stringify({ url, t: Date.now() })));
+  } catch (e) { /* no storage: then only the normal way */ }
+  try {
+    // that page is open already: go to the puzzle there; never take over another page (someone may be logging a time)
+    const ramen = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = ramen.find((r) => new URL(r.url).pathname === new URL(url).pathname);
+    const daar = open && await open.navigate(url).catch(() => null);
+    await (daar ? daar.focus() : self.clients.openWindow(url));
+  } catch (e) { /* not opened or not focused: the page in front gets the message below */ }
+  for (const r of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) r.postMessage("pz-open");
+}
+
 self.addEventListener("notificationclick", (ev) => {
   ev.notification.close();
   const url = new URL(ev.notification.data && ev.notification.data.url || "/", self.location.origin).href;
-  // that page is open already: go to the puzzle there; never take over another page (someone may be logging a time)
-  ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (ramen) => {
-    const open = ramen.find((r) => new URL(r.url).pathname === new URL(url).pathname);
-    if (!open) return self.clients.openWindow(url);
-    try {
-      return await ((await open.navigate(url)) || open).focus();
-    } catch (e) {
-      return self.clients.openWindow(url);
-    }
-  }));
+  ev.waitUntil(openPagina(url));
 });
 
 // a new version of this file takes over at once

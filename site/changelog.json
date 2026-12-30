@@ -1,4 +1,9 @@
 [
+ {"version": "2.5.4",
+  "date": "2026-12-30",
+  "changes": [
+  "Meldingen: tik je op een melding en opent je telefoon de app op het overzicht, dan gaat de app nu zelf door naar de puzzel met alle tijden."
+  ]},
  {"version": "2.5.3",
   "date": "2026-12-30",
   "changes": [

@@ -141,6 +141,37 @@
     },
   };
 
+  // A tapped push message: the service worker keeps the address (/pz-push/open), because a phone may show the app's home
+  // page, or the page that was open, instead. The visible page that takes it (once, within a minute) goes there.
+  const begin = location.href;
+  async function openMelding(eerste) {
+    if (document.visibilityState !== "visible") return;
+    try {
+      const c = await caches.open("pz-push");
+      const r = await c.match("/pz-push/open");
+      if (!r) return;
+      const { url, t } = await r.json();
+      if (!(await c.delete("/pz-push/open")) || Date.now() - t > 60000) return;
+      if (eerste && url === begin) return;              // this page was opened with the right address
+      const doel = new URL(url, location.origin);
+      if (doel.origin !== location.origin) return;
+      const puzzel = doel.searchParams.get("puzzel");
+      // someone may be entering a time here: show the puzzle on top of the form, so nothing is lost
+      if (puzzel && location.pathname.startsWith("/loggen") && window.PZR) return void await window.PZR.toonLog(puzzel);
+      location.assign(doel.href);
+    } catch (e) { /* no caches in a private window */ }
+  }
+  if ("caches" in window && "serviceWorker" in navigator) {
+    const kijk = () => { openMelding(); setTimeout(openMelding, 600); setTimeout(openMelding, 2000); };
+    openMelding(true).then(() => { setTimeout(openMelding, 600); setTimeout(openMelding, 2000); });
+    document.addEventListener("visibilitychange", kijk);
+    window.addEventListener("pageshow", (ev) => { if (ev.persisted) kijk(); });
+    navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data === "pz-open") openMelding(); });
+    navigator.serviceWorker.startMessages();
+    // a new sw.js is picked up on every page, also when the app stays open for days
+    navigator.serviceWorker.getRegistration("/").then((r) => r && r.update()).catch(() => {});
+  }
+
   // "Advent" in the menu in December (until Driekoningen); the page itself is always there
   const nu = new Date();
   if (nav && (nu.getMonth() === 11 || (nu.getMonth() === 0 && nu.getDate() <= 6)) && !nav.querySelector('a[href="/advent/"]')) {

@@ -308,9 +308,7 @@
     const id = new URLSearchParams(location.search).get("puzzel");
     if (!id) return;
     history.replaceState(null, "", location.pathname + location.hash); // so a reload does not open it again
-    const nr = (l) => Number(String(l.id).replace(/\D/g, "")) || 0;
-    const l = id === "laatste" ? [...D.logs].sort((x, y) => nr(y) - nr(x))[0] : D.logs.find((x) => x.id === id);
-    if (l && l.a) window.PZR.puzzel(D, l.e.afbeelding, l.id);
+    window.PZR.vanLog(D, id);
   }
 
   // "Up-to-date blijven": a push message on this device when a puzzle is logged

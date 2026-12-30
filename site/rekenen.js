@@ -275,6 +275,16 @@
     if (nu) nu.scrollIntoView({ block: "nearest" });
   }
 
+  // the puzzle of one log (id, or "laatste" = the last one entered); also when this page's data is older than the log
+  function vanLog(D, id) {
+    const nr = (l) => Number(String(l.id).replace(/\D/g, "")) || 0;
+    const l = id === "laatste" ? [...D.logs].sort((x, y) => nr(y) - nr(x))[0] : D.logs.find((x) => x.id === id);
+    if (l && l.a) puzzel(D, l.e.afbeelding, l.id);
+  }
+  async function toonLog(id) {
+    vanLog(voorbereiden(await (await fetch("/data.json", { cache: "no-cache" })).json()), id);
+  }
+
   // ---------------------------------------------------------------- calendar heatmap
   // One year: a row per month, a square per day (1-31); the more puzzles that day, the yellower.
   // Year chips on top (the last 4, older ones behind "Meer"); tapping a day shows its puzzles below.
@@ -342,5 +352,5 @@
     teken();
   }
 
-  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel, puzzelKnop };
+  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel, vanLog, toonLog, puzzelKnop };
 })();
