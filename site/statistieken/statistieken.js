@@ -17,8 +17,9 @@
   const PERSONEN = 8;      // people shown before "Toon alle"
   const JAREN = 4;         // years shown before "Meer jaren"
   const JAAR_KEY = "pz-stats-jaar"; // the year chosen at "Per persoon" ("" = all years)
-  const LAATST = 5;        // last puzzles done
-  const LAATST_KORT = 2;   // of which shown before "Toon nog"
+  const LAATST_KORT = 2;   // last puzzles done, shown before "Toon nog"
+  const LAATST_STAP = 5;   // "Toon nog" goes to 5, 10, 15, …
+  const LAATST_HASH = "#laatst-gemaakt"; // the link on the overview: straight to that list
   const NK_GROOTTE = { solo: 1, duo: 2, team: 4 };
   const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
   const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
@@ -287,19 +288,27 @@
 
   function laatst() {
     const nr = (l) => Number(String(l.id).replace(/\D/g, "")) || 0;
-    const ls = D.logs.filter((l) => l.datum && l.a).sort((x, y) => y.datum.localeCompare(x.datum) || nr(y) - nr(x)).slice(0, LAATST);
+    const ls = D.logs.filter((l) => l.datum && l.a).sort((x, y) => y.datum.localeCompare(x.datum) || nr(y) - nr(x));
     // the name opens the puzzle with all its times
-    const rijen = ls.map((l) => [
+    const rij = (l) => [
       window.PZR.puzzelKnop(l)
         + `<small class="muted">${l.stukjes ? `${getal(l.stukjes)} stukjes${l.expert ? " expert" : ""}` : "onbekend aantal stukjes"}</small>`,
-      window.PZR.mensen(l.makers, l.anderen), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)]);
-    let alle = false;
+      window.PZR.mensen(l.makers, l.anderen), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)];
+    let n = location.hash === LAATST_HASH ? LAATST_STAP : LAATST_KORT;
+    const volgende = () => (Math.floor(n / LAATST_STAP) + 1) * LAATST_STAP;
     const teken = () => {
-      $("laatst").innerHTML = tabel(["Puzzel", "Wie", "Tijd", "Datum"], alle ? rijen : rijen.slice(0, LAATST_KORT), "", [0, 1]);
-      $("laatst-meer").hidden = rijen.length <= LAATST_KORT;
-      $("laatst-meer").textContent = alle ? "Minder tonen" : `Toon nog ${rijen.length - LAATST_KORT}`;
+      $("laatst").innerHTML = tabel(["Puzzel", "Wie", "Tijd", "Datum"], ls.slice(0, n).map(rij), "", [0, 1]);
+      $("laatst-meer").hidden = n >= ls.length;
+      $("laatst-meer").textContent = `Toon nog ${Math.min(volgende(), ls.length) - n}`;
+      $("laatst-minder").hidden = n <= LAATST_KORT;
     };
-    $("laatst-meer").addEventListener("click", () => { alle = !alle; teken(); });
+    $("laatst-meer").addEventListener("click", () => { n = volgende(); teken(); });
+    $("laatst-minder").addEventListener("click", () => {
+      n = LAATST_KORT;
+      teken();
+      // after a long list the heading is above the screen: go back to it
+      if ($("laatst-gemaakt").getBoundingClientRect().top < 0) $("laatst-gemaakt").scrollIntoView();
+    });
     teken();
   }
 
@@ -643,6 +652,8 @@
     teams();
     vaak();
     nk();
+    // everything above the list has its height now
+    if (location.hash === LAATST_HASH) $("laatst-gemaakt").scrollIntoView();
     const t = new Date(d.updated);
     $("updated").textContent =
       `Bijgewerkt uit de Sheet op ${t.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })} om ${t.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}.`;

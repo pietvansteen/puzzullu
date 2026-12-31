@@ -1,4 +1,10 @@
 [
+ {"version": "2.7.0",
+  "date": "2026-12-31",
+  "changes": [
+  "Bij Laatst gemaakt op de statistieken kun je steeds verder terugkijken: tik op “Toon nog” voor de laatste 5 puzzels, en daarna voor steeds 5 meer. Met “Alles inklappen” ga je terug naar de laatste twee.",
+  "In de openingszin van het overzicht staat een link die je direct naar de laatst gemaakte puzzels brengt."
+  ]},
  {"version": "2.6.1",
   "date": "2026-12-31",
   "changes": [
