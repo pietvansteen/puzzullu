@@ -408,6 +408,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 .95rem/1.3 var(--f-display); 
 .keuzes input[type=radio], .vink input { width: 18px; height: 18px; accent-color: var(--accent); }
 .nieuw-naam { display: flex; gap: 8px; margin-top: 8px; }
 .nieuw-naam input { flex: 1; min-width: 0; }
+.nieuw-naam + .vink { margin-top: 14px; }
 .tijdvelden { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .tijdvelden input { width: 4.6em; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .tijdvelden span { font-weight: 700; }

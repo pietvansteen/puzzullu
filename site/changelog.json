@@ -1,4 +1,9 @@
 [
+ {"version": "2.6.1",
+  "date": "2026-12-31",
+  "changes": [
+  "Loggen: iets meer ruimte tussen het vakje voor een nieuwe naam en het vinkje “En anderen”."
+  ]},
  {"version": "2.6.0",
   "date": "2026-12-31",
   "changes": [
