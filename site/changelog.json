@@ -1,4 +1,9 @@
 [
+ {"version": "2.7.1",
+  "date": "2026-12-31",
+  "changes": [
+  "Loggen: de ruimte boven het vinkje “En anderen” is nu gelijk aan die boven “Zonder tijd”."
+  ]},
  {"version": "2.7.0",
   "date": "2026-12-31",
   "changes": [
