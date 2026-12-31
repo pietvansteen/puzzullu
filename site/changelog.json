@@ -1,4 +1,9 @@
 [
+ {"version": "2.7.2",
+  "date": "2026-12-31",
+  "changes": [
+  "Overzicht: het lijntje onder de link naar de laatst gemaakte puzzels is veel subtieler."
+  ]},
  {"version": "2.7.1",
   "date": "2026-12-31",
   "changes": [

@@ -88,7 +88,8 @@ h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); }
 h2 { font-size: 1.35rem; }
 .hero { padding: 18px 0 8px; }
 .hero p { margin: 0; color: var(--muted); max-width: 40em; }
-.hero p a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.hero p a { color: inherit; text-decoration: underline 1px rgba(169, 181, 207, .35); text-underline-offset: 4px; }
+.hero p a:hover { text-decoration-color: currentColor; }
 
 .tiles {
   display: grid;
