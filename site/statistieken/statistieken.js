@@ -179,7 +179,7 @@
           x.n += 1;
           x.stukjes += l.gelegd;
           x.sec += l.sec || 0;
-          if (l.makers.length === 1) x.solo += 1;
+          if (window.PZR.solo(l)) x.solo += 1;
         }
       }
       return Object.entries(p).sort((x, y) => y[1].n - x[1].n || y[1].stukjes - x[1].stukjes || x[0].localeCompare(y[0], "nl"))
@@ -292,7 +292,7 @@
     const rijen = ls.map((l) => [
       window.PZR.puzzelKnop(l)
         + `<small class="muted">${l.stukjes ? `${getal(l.stukjes)} stukjes${l.expert ? " expert" : ""}` : "onbekend aantal stukjes"}</small>`,
-      window.PZR.mensen(l.makers), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)]);
+      window.PZR.mensen(l.makers, l.anderen), l.sec != null ? tijd(l.sec) : '<span class="muted">geen tijd</span>', datum(l.datum)]);
     let alle = false;
     const teken = () => {
       $("laatst").innerHTML = tabel(["Puzzel", "Wie", "Tijd", "Datum"], alle ? rijen : rijen.slice(0, LAATST_KORT), "", [0, 1]);

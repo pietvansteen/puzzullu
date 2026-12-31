@@ -43,7 +43,7 @@ function logBericht(d, nieuw, logs) {
   const e = ex[l.exemplaar] || {};
   const a = afb[e.afbeelding] || {};
   const regels = [`${a.en || a.nl || "Een puzzel"}${e.stukjes ? ` (${e.stukjes})` : ""}`,
-    [wie(l.makers), tijd(l.sec)].filter(Boolean).join(" · ")];
+    [wie(l.makers) + (l.anderen ? " en anderen" : ""), tijd(l.sec)].filter(Boolean).join(" · ")];
   if (nieuw.length > 1) regels.push(`En nog ${nieuw.length - 1} ${nieuw.length === 2 ? "andere puzzel" : "andere puzzels"}.`);
   return { titel: "Nieuwe puzzel gelegd! 🧩", tekst: regels.join("\n"), tag: "pz-log", url: `/statistieken/?puzzel=${encodeURIComponent(l.id)}` };
 }

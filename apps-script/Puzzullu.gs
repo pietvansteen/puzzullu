@@ -13,7 +13,8 @@
  * Request body (JSON): {"secret", "id" (to recognise a retry), "action", ...the fields of that action}
  *   addLog            exemplaar_id, tijd "u:mm:ss" | "", datum "YYYY-MM-DD", makers [names], compleet "ja" | number,
  *                     gefilmd true/false, missend (missing pieces of the box from now on) | null = unchanged
- *                     -> {ok, log_id}
+ *                     anderen true/false: more people helped than the makers (column en_anderen, made when missing)
+ *                     -> {ok, log_id, anderen}
  *   addExemplaar      afbeelding_id, stukjes, eigenaren [names]  -> {ok, exemplaar_id, volgnummer}
  *                     or extern: true, van "" (not ours: status "niet van ons", eigenaar = who, no person)
  *   removeExemplaar   exemplaar_id                              -> status "weg" (the row and its logs stay)
@@ -85,6 +86,11 @@ function pzAddLog(b) {
   if (b.tijd && !/^\d{1,3}:[0-5]\d:[0-5]\d$/.test(b.tijd)) throw new Error("time must be u:mm:ss");
 
   const logs = pzTab("Logs");
+  if (b.anderen && !pzHeader(logs).en_anderen) {
+    const col = logs.getLastColumn() + 1;
+    if (col > logs.getMaxColumns()) logs.insertColumnAfter(logs.getMaxColumns());
+    logs.getRange(1, col).setValue("en_anderen");
+  }
   const logId = pzNextId(logs, "log_id", "L");
   pzAppend(logs, "log_id", {
     log_id: logId,
@@ -96,11 +102,12 @@ function pzAddLog(b) {
     gefilmd: b.gefilmd ? "ja" : "nee",
     video_url: "",
     ingevoerd_op: new Date(),
+    en_anderen: b.anderen ? "ja" : "",
   }, { datum: "d-m-yyyy", ingevoerd_op: "d-m-yyyy hh:mm" });
 
   if (b.missend != null && b.missend !== "") pzSet(ex, exRow, { missende_stukjes: Number(b.missend), gewijzigd_op: new Date() });
   pzAddPersons(makers);
-  return { ok: true, log_id: logId };
+  return { ok: true, log_id: logId, anderen: !!b.anderen };
 }
 
 function pzAddExemplaar(b) {

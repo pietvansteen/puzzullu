@@ -108,8 +108,9 @@
 
   const telt = (als) => () => { let n = 0; return (l) => (als(l) ? ++n : n); };
   const verschillend = (sleutels) => () => { const s = new Set(); return (l) => { for (const k of [].concat(sleutels(l))) if (k != null) s.add(k); return s.size; }; };
-  const besteTijd = (als) => () => { let b = Infinity; return (l) => { if (l.sec != null && als(l) && l.sec < b) b = l.sec; return b; }; };
-  const solo = (l) => l.makers.length === 1;
+  // a time with "en anderen" is never compared: nobody knows with how many people it was done
+  const besteTijd = (als) => () => { let b = Infinity; return (l) => { if (l.sec != null && !l.anderen && als(l) && l.sec < b) b = l.sec; return b; }; };
+  const solo = R.solo;
 
   // a run of days (or weeks) one after the other; the logs come in date order
   function reeks() {
@@ -134,7 +135,7 @@
     { id: "solist", naam: "Solist", glyph: "persoon", uitleg: "Leg puzzels helemaal alleen.",
       grenzen: [5, 15, 40, 100, 200], tekst: telwoord("puzzel solo", "puzzels solo"), maak: telt(solo) },
     { id: "onderuur", naam: "Onder het uur", glyph: "stopwatch", uitleg: "Leg een puzzel van 1000 stukjes in minder dan een uur, met hoeveel mensen ook.",
-      grenzen: [1, 5, 15, 30, 50], tekst: telwoord("keer", "keer"), maak: telt((l) => l.stukjes === 1000 && l.sec != null && l.sec < 3600) },
+      grenzen: [1, 5, 15, 30, 50], tekst: telwoord("keer", "keer"), maak: telt((l) => l.stukjes === 1000 && l.sec != null && !l.anderen && l.sec < 3600) },
     { id: "snel500", naam: "Snelle 500", glyph: "t500", uitleg: "Leg een puzzel van 500 stukjes in je eentje, zo snel mogelijk (expertpuzzels tellen niet mee).",
       grenzen: [u(2), u(1, 30), u(1, 15), u(1), u(0, 50)], minder: true, maak: besteTijd((l) => solo(l) && l.stukjes === 500 && !l.expert) },
     { id: "snel1000", naam: "Snelle 1000", glyph: "t1000", uitleg: "Leg een puzzel van 1000 stukjes in je eentje, zo snel mogelijk.",
@@ -173,13 +174,13 @@
       grenzen: [3, 6, 12, 20, 30], tekst: telwoord("puzzelpartner", "puzzelpartners"),
       maak: (ctx) => verschillend((l) => l.makers.filter((m) => m !== ctx.wie))() },
     { id: "grotegroep", naam: "Grote groep", glyph: "vijf", uitleg: "Leg een puzzel met 5 mensen of meer.",
-      grenzen: [1, 3, 5, 10, 20], tekst: telwoord("keer", "keer"), maak: telt((l) => l.makers.length >= 5) },
+      grenzen: [1, 3, 5, 10, 20], tekst: telwoord("keer", "keer"), maak: telt((l) => R.groep(l) === 5) },
     { id: "verbeteraar", naam: "Verbeteraar", glyph: "pijl", uitleg: "Leg een puzzel opnieuw met precies dezelfde mensen (of weer alleen), minstens 10 minuten sneller dan de eerste keer. Elke puzzel telt één keer.",
       grenzen: [1, 3, 8, 15, 30], tekst: telwoord("puzzel", "puzzels"),
       maak: () => {
         const eerste = new Map(), beter = new Set();
         return (l) => {
-          if (l.sec == null || !l.stukjes) return beter.size;
+          if (l.sec == null || !l.stukjes || l.anderen) return beter.size;
           const k = `${l.versie}#${l.team}`;
           if (!eerste.has(k)) eerste.set(k, l.sec);
           else if (l.sec <= eerste.get(k) - 600) beter.add(k);
@@ -205,7 +206,7 @@
       grenzen: [1, 3, 5, 8, 12], tekst: telwoord("jaar", "jaren"), maak: verschillend((l) => (l.datum ? l.datum.slice(0, 4) : null)) },
     { id: "nk", naam: "NK-niveau", glyph: "beker", uitleg: "Wees sneller dan de winnaar van het NK op dezelfde puzzel, met evenveel mensen als op het NK (solo, duo of team van 4).",
       grenzen: [1, 3, 6, 12, 25], tekst: telwoord("keer", "keer"),
-      maak: (ctx) => telt((l) => l.sec != null && ctx.nk.has(`${l.e && l.e.afbeelding}|${l.stukjes}|${l.makers.length}`) && l.sec < ctx.nk.get(`${l.e.afbeelding}|${l.stukjes}|${l.makers.length}`))() },
+      maak: (ctx) => telt((l) => l.sec != null && !l.anderen && ctx.nk.has(`${l.e && l.e.afbeelding}|${l.stukjes}|${l.makers.length}`) && l.sec < ctx.nk.get(`${l.e.afbeelding}|${l.stukjes}|${l.makers.length}`))() },
     { id: "record", naam: "Recordhouder", glyph: "podium", uitleg: "Houd records op de records-muur: de snelste tijd op een aantal stukjes met even veel mensen. Alleen de records die nu van jou zijn tellen.",
       grenzen: [1, 3, 8, 15, 30], tekst: telwoord("record", "records"),
       nu: (ctx) => R.records(ctx.D).map((r) => r.log).filter((l) => l.makers.includes(ctx.wie)) },

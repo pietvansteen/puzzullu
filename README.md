@@ -31,7 +31,7 @@ Er zijn geen pip-pakketten nodig: alles draait op standaard Python.
 
 - **Afbeeldingen**: elke puzzelplaat één keer, met Engelse en Nederlandse naam, tekenaar, jaar, moeilijkheid (rating 1–5) en de link naar jvh-puzzels.nl.
 - **Exemplaren**: elke doos: welke afbeelding, hoeveel stukjes, van wie (één of meer eigenaren), hoeveel stukjes er missen en of hij weg is.
-- **Logs**: elke keer dat we een doos gelegd hebben: tijd, datum, wie, compleet, gefilmd en video-link.
+- **Logs**: elke keer dat we een doos gelegd hebben: tijd, datum, wie, compleet, gefilmd, video-link en `en_anderen` ("ja" als er nog meer mensen meehielpen dan de namen; mag je ook zelf invullen).
 - **NK-tijden**: de winnende tijden van het NK, voor de vergelijking na het loggen. Nieuwe uitslagen zet de sync er zelf in.
 - **Personen**: alle namen, voor de keuzelijsten.
 
@@ -63,7 +63,7 @@ De site gebruikt de bestaande tunnel van funkyorbit.nl; Puzzullu heeft geen eige
 
 De pagina `/loggen/` staat niet in het menu voor bezoekers. Je logt één keer in met het wachtwoord uit `ADMIN_TOKEN` (`.env`); daarna onthoudt dat apparaat het en staat **Loggen 🔒** in het menu. Daar kun je:
 
-- **Tijd loggen**: puzzel en doos kiezen, wie, de tijd, de datum, compleet of niet, gefilmd. Zodra puzzel en mensen gekozen zijn, staat er een voorspelling van de tijd. Daarna zie je of het een record is, hoe de tijd zich verhoudt tot de voorspelling en tot de winnaar van het NK (alleen als het aantal mensen klopt: solo 1, duo 2, team 4), en welke nieuwe badges er gehaald zijn.
+- **Tijd loggen**: puzzel en doos kiezen, wie, de tijd, de datum, compleet of niet, gefilmd. Hielpen er nog meer mensen mee, zet dan "En anderen" aan: de puzzel hoort dan bij "5 of meer", maar de tijd telt niet mee voor records en vergelijkingen. Zodra puzzel en mensen gekozen zijn, staat er een voorspelling van de tijd. Daarna zie je of het een record is, hoe de tijd zich verhoudt tot de voorspelling en tot de winnaar van het NK (alleen als het aantal mensen klopt: solo 1, duo 2, team 4), en welke nieuwe badges er gehaald zijn.
 - **Advent**: één dag van de adventskalender loggen: kalender (jaar), wie (altijd solo), doos (staat al goed: de doos die je eerder voor advent gebruikte, anders je eigen), dag, tijd en datum. Ook dagen van eerdere jaren kun je hier nog invoeren. Is het iemands 24e dag, dan komt de hele kalender er vanzelf bij als gewone puzzel: solo, met de som als tijd, op de datum en de doos van de laatst gelegde dag (niet als die persoon die kalender al gelogd heeft).
 - **Dozen**: een doos toevoegen (heeft dezelfde eigenaar die versie al, dan wordt het doos 2), missende stukjes aanpassen of een doos weghalen. Een weggehaalde doos blijft in de Sheet met status `weg`, zodat de tijden blijven bestaan.
 - **Video's**: een YouTube-link toevoegen bij gefilmde puzzels.

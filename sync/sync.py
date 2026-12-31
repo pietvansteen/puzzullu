@@ -229,12 +229,14 @@ def parse_new(tabs):
 
     rows = tabs["LOGS"]
     c = columns(rows[0], id=("log_id",), ex=("exemplaar_id",), tijd=("tijd",), datum=("datum",), makers=("makers",),
-                compleet=("compleet",), gefilmd=("gefilmd",), video=("video",), ingevoerd=("ingevoerd_op",))
+                compleet=("compleet",), gefilmd=("gefilmd",), video=("video",), ingevoerd=("ingevoerd_op",),
+                anderen=("en_anderen",))
     logs = [{
         "id": cell(r, c["id"]), "exemplaar": cell(r, c["ex"]), "sec": seconds(cell(r, c["tijd"])),
         "datum": iso_date(cell(r, c["datum"])), "makers": makers(cell(r, c["makers"])),
         "missend": missing(cell(r, c["compleet"])), "gefilmd": yes(cell(r, c["gefilmd"])),
         "video": cell(r, c["video"]), "ingevoerd": iso_moment(cell(r, c["ingevoerd"])),
+        "anderen": yes(cell(r, c["anderen"])),  # more people helped than the makers, nobody knows how many
     } for r in rows[1:] if cell(r, c["id"])]  # a log may have no time (done, but not timed)
     return afbeeldingen, exemplaren, logs
 

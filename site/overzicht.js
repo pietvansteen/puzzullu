@@ -274,7 +274,7 @@
     $("samen").checked = samen;
     $("los").checked = !samen;
     const wie = samen ? (l) => st.makers.every((m) => l.makers.includes(m)) : (l) => !st.makers.length || st.makers.some((m) => l.makers.includes(m));
-    const groep = (l) => !st.groep.length || st.groep.includes(Math.min(l.makers.length, 5));
+    const groep = (l) => !st.groep.length || st.groep.includes(l.anderen ? 5 : Math.min(l.makers.length, 5));
     const maker = (l) => wie(l) && groep(l) && (!st.video || PZ.youtube(l.video));
     const zoek = st.zoek.trim().toLowerCase();
     const treffers = zoeken(zoek);
@@ -293,7 +293,7 @@
       }
       if (perVersie) {
         for (const [stukjes, exs] of versies) {
-          const tijden = exs.flatMap((x) => x.logs).map((l) => l.sec).filter((s) => s != null);
+          const tijden = exs.flatMap((x) => x.logs).filter((l) => !l.anderen).map((l) => l.sec).filter((s) => s != null);
           const best = tijden.length ? Math.min(...tijden) : null;
           if (best == null ? van == null : !binnen(best)) versies.delete(stukjes);
         }
@@ -303,7 +303,7 @@
       // the most recent date of the shown logs ("" when never done or only without a date)
       const laatst = vs.reduce((s, [, exs]) => exs.reduce((t, x) => x.logs.reduce((u, l) => (l.datum > u ? l.datum : u), t), s), "");
       // the best time of the shown logs (null when none of them has a time)
-      const snelst = vs.reduce((s, [, exs]) => exs.reduce((t, x) => x.logs.reduce((u, l) => (l.sec != null && (u == null || l.sec < u) ? l.sec : u), t), s), null);
+      const snelst = vs.reduce((s, [, exs]) => exs.reduce((t, x) => x.logs.reduce((u, l) => (l.sec != null && !l.anderen && (u == null || l.sec < u) ? l.sec : u), t), s), null);
       const t = treffers && treffers.get(a.id);
       if (vs.length) zichtbaar.push({ a, vs, n, t, laatst, snelst });
       else if (st.alles && !a.exemplaren.length && !st.eigenaren.length && !logFilter
@@ -410,7 +410,7 @@
       l.missend == null ? "niet compleet" : l.missend ? `${l.missend} missend` : "",
     ].filter(Boolean).join(" · ");
     return `<li><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>
-      <span class="wie">${esc(l.makers.join(", "))}${notities ? `<small>${notities}</small>` : ""}</span>
+      <span class="wie">${esc(l.makers.join(", "))}${l.anderen ? " en anderen" : ""}${notities ? `<small>${notities}</small>` : ""}</span>
       <span class="wanneer">${l.datum ? datum(l.datum) : "onbekend"}</span>${film}</li>`;
   }
 })();

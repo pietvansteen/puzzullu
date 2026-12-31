@@ -7,7 +7,7 @@ Puzzullu API behind nginx on /api/. Standard library only, no pip needed.
   POST /api/sync            asks the sync to fetch the Sheet now (writes data/sync-now)
   POST /api/jvh             the same, and fetch the JvH catalogue now too
   POST /api/log             a time:          {exemplaar_id, tijd "u:mm:ss" | "", datum "YYYY-MM-DD", makers [..],
-                                              compleet "ja" | n, gefilmd, missend n | null}
+                                              compleet "ja" | n, gefilmd, missend n | null, anderen}
   POST /api/exemplaar       a new box:       {afbeelding_id, stukjes, eigenaren [..]} or {..., extern: true, van ""}
   POST /api/exemplaar/weg   a box is gone:   {exemplaar_id}
   POST /api/missend         missing pieces:  {exemplaar_id, missend}
@@ -195,7 +195,7 @@ def check_log(b):
         number(missend, "Het aantal missende stukjes", 0, 9999)
     return {"exemplaar_id": key(b.get("exemplaar_id"), "doos"), "tijd": tijd, "datum": datum,
             "makers": names(b.get("makers"), "maker"), "compleet": compleet, "gefilmd": bool(b.get("gefilmd")),
-            "missend": missend}
+            "missend": missend, "anderen": bool(b.get("anderen"))}
 
 
 def check_exemplaar(b):

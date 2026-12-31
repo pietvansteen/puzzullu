@@ -60,6 +60,7 @@
 
   const exVan = (afbId) => D.exemplaren.filter((e) => e.afbeelding === afbId);
   const doosNaam = (e) => `${e.stukjes || "?"}${e.volgnummer > 1 ? ` (doos ${e.volgnummer})` : ""} · ${PZ.eigenaar(e)}`;
+  const namen = (l) => l.makers.join(", ") + (l.anderen ? " en anderen" : "");
   const vandaag = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const reqId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   const personen = () => Object.keys(D.keer).concat(D.personen || [], (D.advent || []).map((a) => a.maker)).filter((v) => v).filter((v, i, a) => a.indexOf(v) === i)
@@ -181,6 +182,11 @@
       $("voorspelling").innerHTML = `<span class="muted">🔮 Kies ${!tijdDoos ? "de doos" : ""}${!tijdDoos && !wie.length ? " en " : ""}${!wie.length ? "wie hem gelegd heeft" : ""}, dan zie je de voorspelde tijd.</span>`;
       return;
     }
+    if ($("tijd-anderen").checked) {
+      $("voorspelling").hidden = false;
+      $("voorspelling").innerHTML = '<span class="muted">🔮 Geen voorspelling met "En anderen": je weet niet met hoeveel mensen het was. De tijd telt ook niet mee voor records.</span>';
+      return;
+    }
     PD = PD || window.PZR.voorbereiden(D);
     const v = window.PZR.voorspel(PD, tijdDoos.afbeelding, tijdDoos.stukjes, wie);
     $("voorspelling").hidden = !v;
@@ -193,6 +199,7 @@
     $("voorspelling").innerHTML = `<span>🔮 Voorspelling: ${window.PZR.voorspelTekst(v)}</span>`
       + `<small class="muted">${window.PZR.voorspelUitleg(v, wie, tijdDoos.stukjes)}</small>`;
   }
+  $("tijd-anderen").addEventListener("change", () => voorspelling());
   const tekenMakers = () => makers.teken();
   let tijdAfb = null, tijdDoos = null;
 
@@ -254,7 +261,7 @@
     $("laatst-log").innerHTML = `<span class="muted">Laatst gelogd:</span> `
       + naam
       + ` <span class="muted">(${esc(doosNaam(e))})</span><br>`
-      + [l.sec != null ? tijd(l.sec) : "zonder tijd", l.makers.join(", "), datum(l.datum)].filter(Boolean).map(esc).join(" · ")
+      + [l.sec != null ? tijd(l.sec) : "zonder tijd", namen(l), datum(l.datum)].filter(Boolean).map(esc).join(" · ")
       + (dag ? `<small class="muted">Ingevoerd op ${esc(datum(dag))}${uur ? ` om ${esc(uur)}` : ""}</small>` : "");
   }
 
@@ -366,15 +373,15 @@
         PD = null;
       }
       const body = { exemplaar_id: tijdDoos.id, tijd: t, datum: d, makers: wie, compleet: compleet === "ja" ? "ja" : mist,
-        gefilmd: $("tijd-gefilmd").checked, missend: compleet === "ja" ? 0 : mist };
+        gefilmd: $("tijd-gefilmd").checked, missend: compleet === "ja" ? 0 : mist, anderen: $("tijd-anderen").checked };
       // this device gets no push message about its own log
       const r = await bewaar("/api/log", { ...body, stil: await PZ.meldingen.endpoint() });
       if (await PZ.meldingen.endpoint()) PZ.meldingen.gezien(Number(String(r.log_id).replace(/\D/g, "")) || undefined);
       const sec = t ? t.split(":").reduce((n, x) => n * 60 + Number(x), 0) : null;
       const nieuw = { id: r.log_id, exemplaar: tijdDoos.id, sec, datum: d, makers: [...wie].sort((x, y) => x.localeCompare(y, "nl")),
-        missend: body.compleet === "ja" ? 0 : mist, gefilmd: body.gefilmd, video: "",
+        missend: body.compleet === "ja" ? 0 : mist, gefilmd: body.gefilmd, video: "", anderen: body.anderen,
         ingevoerd: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) };
-      feest(nieuw, tijdDoos, tijdAfb);
+      feest(nieuw, tijdDoos, tijdAfb, body.anderen && !r.anderen);
       swGelogd();
       D.logs.push(nieuw);
       PD = null;
@@ -382,7 +389,7 @@
       tijdDoos.missend = body.missend;
       // empty the form for the next one, keep the date and the people
       for (const id of ["t-u", "t-m", "t-s", "tijd-zoek"]) $(id).value = "";
-      $("tijd-gefilmd").checked = false;
+      $("tijd-gefilmd").checked = $("tijd-anderen").checked = false;
       $("tijd-doos").hidden = true;
       $("tijd-extern").hidden = true;
       tijdAfb = tijdDoos = extern = null;
@@ -411,14 +418,16 @@
     return `${s} seconden`;
   }
 
-  function feest(l, e, a) {
+  // zonderAnderen: the Apps Script in the Sheet is still the old one, which does not save "en anderen"
+  function feest(l, e, a, zonderAnderen) {
     const regels = [`<p class="groot">${JUICH[Math.floor(Math.random() * JUICH.length)]} 🎉</p>`,
-      `<p><b>${esc(a.naam)}</b> (${e.stukjes || "?"} stukjes)${l.sec != null ? ` in <b>${tijd(l.sec)}</b>` : ""} is opgeslagen.</p>`];
-    if (l.sec != null) {
+      `<p><b>${esc(a.naam)}</b> (${e.stukjes || "?"} stukjes)${l.sec != null ? ` in <b>${tijd(l.sec)}</b>` : ""} is opgeslagen${l.anderen && !zonderAnderen ? `: ${esc(namen(l))}` : ""}.</p>`];
+    if (zonderAnderen) regels.push(`<p>⚠️ "En anderen" is niet opgeslagen: het Apps Script in de Sheet is nog de oude versie. Zet zelf "ja" in de kolom en_anderen bij ${esc(l.id)}.</p>`);
+    if (l.sec != null && !l.anderen) {
       // compare only like with like: the same version (picture + pieces) and the same number of people
       const wie = GROOTTE[grootte(l)];
       const versie = new Set(D.exemplaren.filter((x) => x.afbeelding === e.afbeelding && x.stukjes === e.stukjes).map((x) => x.id));
-      const eerder = D.logs.filter((x) => versie.has(x.exemplaar) && x.sec != null && grootte(x) === grootte(l));
+      const eerder = D.logs.filter((x) => versie.has(x.exemplaar) && x.sec != null && !x.anderen && grootte(x) === grootte(l));
       // the previous time: the most recent one up to the date of this log
       const vorige = eerder.filter((x) => !l.datum || !x.datum || x.datum <= l.datum)
         .sort((x, y) => (x.datum || "").localeCompare(y.datum || "") || x.id.localeCompare(y.id)).pop();
@@ -748,7 +757,7 @@
     $("video-lijst").innerHTML = open.length ? open.map((l) => {
       const e = ex[l.exemplaar] || {}, a = D.afb[e.afbeelding] || {};
       return `<li data-id="${esc(l.id)}"><div><b>${esc(a.naam || l.exemplaar)}</b> ${e.stukjes || ""}
-          <small>${l.sec != null ? tijd(l.sec) : "geen tijd"} · ${esc(l.makers.join(", "))} · ${l.datum ? datum(l.datum) : "datum onbekend"}</small></div>
+          <small>${l.sec != null ? tijd(l.sec) : "geen tijd"} · ${esc(namen(l))} · ${l.datum ? datum(l.datum) : "datum onbekend"}</small></div>
         <div class="nieuw-naam"><input type="url" placeholder="https://youtu.be/…" aria-label="Video-link"><button type="button" class="knop klein">Opslaan</button></div>
         <p class="fout" role="alert"></p></li>`;
     }).join("") : '<li class="muted">Alle gefilmde puzzels hebben een link. 🎬</li>';

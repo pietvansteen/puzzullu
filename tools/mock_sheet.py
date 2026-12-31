@@ -38,14 +38,17 @@ def act(b):
         y, m, dd = map(int, b["datum"].split("-"))
         row = dict(log_id=f"L{nr:04d}", exemplaar_id=b["exemplaar_id"], tijd=b["tijd"], datum=dmy(date(y, m, dd)),
                    makers=", ".join(sorted(b["makers"])), compleet="ja" if b["compleet"] == "ja" else str(b["compleet"]),
-                   gefilmd="ja" if b["gefilmd"] else "nee", video_url="", ingevoerd_op=datetime.now().strftime("%d-%m-%Y %H:%M"))
+                   gefilmd="ja" if b["gefilmd"] else "nee", video_url="", ingevoerd_op=datetime.now().strftime("%d-%m-%Y %H:%M"),
+                   en_anderen="ja" if b.get("anderen") else "")
+        if b.get("anderen") and "en_anderen" not in h:
+            h.append("en_anderen")
         d.append([row.get(c, "") for c in h]); save("logs", h, d)
         if b.get("missend") is not None:
             h2, d2 = rows("exemplaren"); i = h2.index("missende_stukjes")
             for r in d2:
                 if r[0] == b["exemplaar_id"]: r[i] = str(b["missend"])
             save("exemplaren", h2, d2)
-        return {"ok": True, "log_id": row["log_id"]}
+        return {"ok": True, "log_id": row["log_id"], "anderen": bool(b.get("anderen"))}
     if a == "addExemplaar":
         h, d = rows("exemplaren")
         extern = bool(b.get("extern"))

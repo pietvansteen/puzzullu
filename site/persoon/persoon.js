@@ -19,7 +19,7 @@
 
   function tegels(eigen, D) {
     const sec = som(eigen.map((l) => l.sec || 0));
-    const solo = eigen.filter((l) => l.makers.length === 1).length;
+    const solo = eigen.filter(R.solo).length;
     const dozen = D.dozen.filter((e) => e.eigenaren.includes(wie)).length;
     $("tiles").innerHTML = [[eigen.length, "puzzels gelegd"], [som(eigen.map((l) => l.gelegd)), "stukjes gelegd"],
       [Math.round(sec / 3600), "uur gepuzzeld"], [solo, "keer solo"], [dozen, dozen === 1 ? "doos in de kast" : "dozen in de kast"]]
@@ -53,12 +53,12 @@
   }
 
   function snelst(eigen) {
-    const maten = [...new Map(eigen.filter((l) => l.sec != null && l.stukjes).map((l) => [l.maat, l])).values()].sort(R.opMaat);
+    const maten = [...new Map(eigen.filter((l) => l.sec != null && l.stukjes && !l.anderen).map((l) => [l.maat, l])).values()].sort(R.opMaat);
     const beste = (ls) => ls.reduce((x, y) => (!x || y.sec < x.sec ? y : x), null);
     const cel = (l, metWie) => (l ? `${tijd(l.sec)}<small class="muted">${R.puzzelKnop(l, true)}${metWie ? ` · ${esc(l.makers.filter((m) => m !== wie).join(", "))}` : ""}</small>` : "–");
     $("p-snelst").innerHTML = maten.length ? `<thead><tr><th>Stukjes</th><th>Solo</th><th>Samen</th></tr></thead><tbody>`
       + maten.map((m) => {
-        const ls = eigen.filter((l) => l.maat === m.maat && l.sec != null);
+        const ls = eigen.filter((l) => l.maat === m.maat && l.sec != null && !l.anderen);
         return `<tr><td>${esc(R.maatNaam(m))}</td><td>${cel(beste(ls.filter((l) => l.makers.length === 1)))}</td><td>${cel(beste(ls.filter((l) => l.makers.length > 1)), true)}</td></tr>`;
       }).join("") + "</tbody>" : '<tbody><tr><td class="muted">Nog geen tijden.</td></tr></tbody>';
   }
@@ -77,7 +77,7 @@
     const teken = () => {
       $("p-partners").innerHTML = rijen.length ? `<thead><tr><th>Met</th><th class="num">Samen</th><th class="num">Laatst</th></tr></thead><tbody>`
         + (alle ? rijen : rijen.slice(0, PARTNERS)).map(([m, x]) => `<tr><td>${R.mens(m)}</td><td class="num"><button type="button" class="samen-knop" data-met="${esc(m)}" title="Bekijk wat jullie samen legden">${x.n}×</button></td><td class="num">${x.laatst ? datum(x.laatst) : "–"}</td></tr>`).join("")
-        + "</tbody>" : '<tbody><tr><td class="muted">Altijd solo.</td></tr></tbody>';
+        + "</tbody>" : `<tbody><tr><td class="muted">${eigen.every(R.solo) ? "Altijd solo." : "Nog geen vaste partners."}</td></tr></tbody>`;
       $("partners-meer").hidden = rijen.length <= PARTNERS;
       $("partners-meer").textContent = alle ? "Minder tonen" : `Toon alle ${rijen.length} partners`;
     };
@@ -106,7 +106,7 @@
       + `<ul class="samen-lijst">${ls.map((l) => {
         const anderen = l.makers.filter((m) => m !== wie && m !== met);
         return `<li><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>`
-          + `<span class="wie">${R.puzzelKnop(l)}<small>${l.stukjes ? `${getal(l.stukjes)}${l.expert ? " expert" : ""}` : "?"} stukjes${anderen.length ? ` · met ${esc(anderen.join(", "))}` : " · met z'n tweeën"}</small></span>`
+          + `<span class="wie">${R.puzzelKnop(l)}<small>${l.stukjes ? `${getal(l.stukjes)}${l.expert ? " expert" : ""}` : "?"} stukjes${anderen.length ? ` · met ${esc(anderen.join(", "))}${l.anderen ? " en anderen" : ""}` : l.anderen ? " · met anderen" : " · met z'n tweeën"}</small></span>`
           + `<span class="wanneer">${l.datum ? datum(l.datum) : "onbekend"}</span></li>`;
       }).join("")}</ul>`;
     dlg.showModal();
@@ -135,7 +135,7 @@
       const vorig = eigen.filter((l) => l.datum && l.datum.startsWith(String(jaar - 1))).length;
       const sec = som(ls.map((l) => l.sec || 0));
       $("j-tiles").innerHTML = [[ls.length, ls.length === 1 ? "puzzel" : "puzzels"], [som(ls.map((l) => l.gelegd)), "stukjes"],
-        [Math.round(sec / 3600), "uur"], [ls.filter((l) => l.makers.length === 1).length, "solo"]]
+        [Math.round(sec / 3600), "uur"], [ls.filter(R.solo).length, "solo"]]
         .map(([n, label]) => `<li class="tile"><b>${esc(getal(n))}</b><span>${esc(label)}</span></li>`).join("");
 
       // the busiest month
@@ -143,7 +143,7 @@
       for (const l of ls) perMaand[+l.datum.slice(5, 7) - 1] += 1;
       const top = Math.max(...perMaand), maand = perMaand.indexOf(top);
       // the fastest: most pieces per minute, puzzles of 500 pieces or more with a time
-      const snel = ls.filter((l) => l.sec && l.stukjes >= 500).sort((x, y) => y.stukjes / y.sec - x.stukjes / x.sec)[0];
+      const snel = ls.filter((l) => l.sec && l.stukjes >= 500 && !l.anderen).sort((x, y) => y.stukjes / y.sec - x.stukjes / x.sec)[0];
       // the favourite partner
       const p = new Map();
       for (const l of ls) for (const m of l.makers) if (m !== wie) p.set(m, (p.get(m) || 0) + 1);
@@ -152,7 +152,7 @@
       let beter = null;
       const beste = new Map();
       for (const l of opVolgorde) {
-        if (l.sec == null || !l.stukjes) continue;
+        if (l.sec == null || !l.stukjes || l.anderen) continue;
         const k = `${l.versie}#${l.team}`, b = beste.get(k);
         if (b != null && l.datum && l.datum.startsWith(jaar) && l.sec < b && (!beter || b - l.sec > beter.winst)) beter = { l, winst: b - l.sec, oud: b };
         if (b == null || l.sec < b) beste.set(k, l.sec);

@@ -260,7 +260,7 @@ def message(data, new):
     afb = [pictures[i] for i in sorted({e["afbeelding"] for e in ex}) if i in pictures]
     text = json.dumps({
         "nieuw": {soort: ids for soort, ids in new.items() if ids},
-        "logs": [pick(x, "id", "exemplaar", "sec", "makers") for x in logs],
+        "logs": [pick(x, "id", "exemplaar", "sec", "makers", "anderen") for x in logs],
         "advent": [pick(x, "id", "exemplaar", "dag", "maker", "sec") for x in advent],
         "exemplaren": [pick(e, "id", "afbeelding", "stukjes") for e in ex],
         "afbeeldingen": [pick(a, "id", "en", "nl", "jaar") for a in afb],

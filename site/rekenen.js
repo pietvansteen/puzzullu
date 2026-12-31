@@ -20,17 +20,18 @@
   let huidig = null; // the last data made ready, for the puzzle pop-up
 
   // every log with its box (e), picture (a), piece count, size (maat), version, team and the pieces really laid
-  // (minus known missing)
+  // (minus known missing). A log with "anderen" (more people helped, nobody knows how many) counts as done, but its
+  // time is never compared: it is not in getimed.
   function voorbereiden(d) {
     const afb = Object.fromEntries(d.afbeeldingen.map((a) => [a.id, a]));
     const ex = Object.fromEntries(d.exemplaren.map((e) => [e.id, e]));
     const logs = d.logs.map((l) => {
       const e = ex[l.exemplaar] || {};
       const stukjes = e.stukjes || 0, a = afb[e.afbeelding], expert = isExpert(a, stukjes);
-      return { ...l, e, a, stukjes, expert, maat: `${stukjes}${expert ? "e" : ""}`, versie: `${e.afbeelding}|${stukjes}`, team: l.makers.join("|"),
+      return { ...l, e, a, stukjes, expert, maat: `${stukjes}${expert ? "e" : ""}`, versie: `${e.afbeelding}|${stukjes}`, team: l.makers.join("|") + (l.anderen ? "|+" : ""),
         gelegd: Math.max(0, stukjes - (typeof l.missend === "number" ? l.missend : 0)) };
     });
-    const getimed = logs.filter((l) => l.sec != null && l.stukjes);
+    const getimed = logs.filter((l) => l.sec != null && l.stukjes && !l.anderen);
     const dozen = d.exemplaren.filter((e) => !e.weg && !e.extern);   // in our cupboards: not gone, not someone else's
     huidig = { ...d, afb, ex, logs, getimed, dozen };
     return huidig;
@@ -39,16 +40,22 @@
   // a name that links to that person's page
   const mens = (m) => `<a class="mens" href="/persoon/?naam=${encodeURIComponent(m)}">${esc(m)}</a>`;
   // "Hanna", "Hanna & Igor", "Hanna, Igor & Simon", every name a link
-  const mensen = (makers) => {
+  // with anderen: "Hanna, Igor, Simon en anderen"
+  const mensen = (makers, anderen) => {
     const ls = makers.map(mens);
+    if (anderen) return ls.length ? `${ls.join(", ")} en anderen` : "anderen";
     return ls.length < 2 ? ls.join("") : `${ls.slice(0, -1).join(", ")} & ${ls[ls.length - 1]}`;
   };
+
+  // the same as plain text (not escaped), names with commas
+  const namen = (l) => l.makers.join(", ") + (l.anderen ? " en anderen" : "");
+  const solo = (l) => l.makers.length === 1 && !l.anderen;
 
   // ---------------------------------------------------------------- records
   // the fastest time per piece count and group size (Solo, Duo, Drie, Team = 4, 5 of meer); a tie goes to the first
 
   const GROEPEN = [[1, "Solo"], [2, "Duo"], [3, "Drie"], [4, "Team"], [5, "5 of meer"]];
-  const groep = (l) => Math.min(l.makers.length, 5);
+  const groep = (l) => (l.anderen ? 5 : Math.min(l.makers.length, 5));
 
   function records(D) {
     const beste = new Map();
@@ -249,7 +256,7 @@
       const noot = [meer ? esc(PZ.doosVan(l.e)) : "",
         l.missend == null ? "niet compleet" : l.missend ? `${l.missend} missend` : ""].filter(Boolean).join(" · ");
       return `<li${l.id === logId ? ' class="nu" aria-current="true"' : ""}><span class="t">${l.sec == null ? "geen tijd" : tijd(l.sec)}</span>`
-        + `<span class="wie">${mensen(l.makers)}${noot ? `<small>${noot}</small>` : ""}</span>`
+        + `<span class="wie">${mensen(l.makers, l.anderen)}${noot ? `<small>${noot}</small>` : ""}</span>`
         + `<span class="wanneer">${l.datum ? datum(l.datum) : "onbekend"}</span>${film}</li>`;
     };
     const maten = [...new Set(exs.map((e) => e.stukjes))].sort((x, y) => (x || 0) - (y || 0));
@@ -347,10 +354,10 @@
       dag.classList.add("gekozen");
       const ls = perDag.get(dag.dataset.dag) || [];
       el.querySelector(".kal-detail").innerHTML = `<b>${DAG[new Date(`${dag.dataset.dag}T12:00:00`).getDay()]} ${datum(dag.dataset.dag)}</b>: `
-        + (ls.length ? ls.map((l) => `${puzzelKnop(l)} <span class="muted">(${l.stukjes || "?"}, ${esc(l.makers.join(", "))})</span>`).join(" · ") : "geen puzzel");
+        + (ls.length ? ls.map((l) => `${puzzelKnop(l)} <span class="muted">(${l.stukjes || "?"}, ${esc(namen(l))})</span>`).join(" · ") : "geen puzzel");
     });
     teken();
   }
 
-  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel, vanLog, toonLog, puzzelKnop };
+  window.PZR = { voorbereiden, kalender, naam, records, GROEPEN, groep, mens, mensen, namen, solo, weekreeks, WEEK_STUKJES, weekNr, dagNr, voorspel, voorspelTekst, voorspelUitleg, isExpert, maatNaam, opMaat, puzzel, vanLog, toonLog, puzzelKnop };
 })();

@@ -1,4 +1,10 @@
 [
+ {"version": "2.6.0",
+  "date": "2026-12-31",
+  "changes": [
+  "Loggen: hielpen er nog meer mensen mee, bijvoorbeeld op een festival? Zet dan “En anderen” aan onder de namen. Bij de puzzel staat dan bijvoorbeeld “Hanna, Matty, Uwe en anderen”. Er komt geen extra persoon bij.",
+  "Zo'n puzzel telt gewoon mee voor de mensen die erbij staan, en hoort bij “5 of meer”. Een tijd met “en anderen” telt niet mee voor records, snelheidsbadges, voorspellingen en vergelijkingen, want niemand weet met hoeveel mensen het was."
+  ]},
  {"version": "2.5.4",
   "date": "2026-12-30",
   "changes": [
